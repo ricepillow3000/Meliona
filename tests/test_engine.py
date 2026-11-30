@@ -2614,7 +2614,7 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
         hrefs |= set(re.findall(r'href=["\']([^"\'{}]+)["\']', text))
         hrefs |= set(re.findall(r'\]\(((?:https?|mailto|tel):[^)\s]+|#[^)\s]+)\)', text))
     assert len(hrefs) >= 5, f"too few links found - the scan is broken: {hrefs}"
-    repo = "https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/"
+    repo = "https://github.com/ricepillow3000/Meliona/blob/main/"
     for h in hrefs:
         if h.startswith("#"):
             assert h[1:] in ids, f"in-page link {h} lands on no id"
@@ -7258,7 +7258,7 @@ def test_the_footer_links_to_the_source_code():
     foot = main[main.index('<div class="meliona-footer">'):]
     row = next(ln for ln in foot.splitlines() if "Source code on GitHub" in ln)
     assert ('<a href="https://github.com/ricepillow3000/'
-            'Summer-2026-Quant-Project-Risk-Engine-Blueprint">Source code on GitHub</a>') in row
+            'Meliona">Source code on GitHub</a>') in row
     acc = foot.index(">Accessibility</a>")
     assert acc < foot.index("Source code on GitHub") < foot.index("</div>", acc) + 200
 

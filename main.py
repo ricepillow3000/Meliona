@@ -2541,10 +2541,10 @@ st.markdown("""
   </div>
   <div class="f-bar">
     <div class="f-links">Support: <a href="mailto:__SUPPORT__?subject=Meliona%20%E2%80%93%20session%20__REF__">__SUPPORT__</a>__PHONE__
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/PRIVACY.md">Privacy</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/TERMS.md">Terms</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/ACCESSIBILITY.md">Accessibility</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint">Source code on GitHub</a></div>
+      &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/PRIVACY.md">Privacy</a>
+      &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/TERMS.md">Terms</a>
+      &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/ACCESSIBILITY.md">Accessibility</a>
+      &middot; <a href="https://github.com/ricepillow3000/Meliona">Source code on GitHub</a></div>
     <div>No accounts &middot; no tracking &middot; session reference <span class="f-ref">__REF__</span> (quote it when you write in)</div>
   </div>
   <div class="f-bar">
