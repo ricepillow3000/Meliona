@@ -1,7 +1,7 @@
 # Meliona
 
-![tests](https://github.com/ricepillow3000/Meliona-Risk-Engine/actions/workflows/live-audit.yml/badge.svg)
-![site up](https://github.com/ricepillow3000/Meliona-Risk-Engine/actions/workflows/uptime.yml/badge.svg)
+![tests](https://github.com/ricepillow3000/Meliona/actions/workflows/live-audit.yml/badge.svg)
+![site up](https://github.com/ricepillow3000/Meliona/actions/workflows/uptime.yml/badge.svg)
 
 Hi there! Meliona is a free website that shows how much your stocks could lose in a bad year.
 
