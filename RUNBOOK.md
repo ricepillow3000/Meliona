@@ -312,7 +312,7 @@ can make Railpack build this as a Node app. Install the SDK somewhere else:
 For a first deploy from scratch, the dashboard needs almost nothing:
 
 1. railway.app -> New Project -> Deploy from GitHub repo -> pick
-   `Summer-2026-Quant-Project-Risk-Engine-Blueprint`.
+   `Meliona`.
 2. Variables -> add `MELIONA_CHANNEL=beta` and
    `STREAMLIT_SERVER_FILE_WATCHER_TYPE=none` (nothing edits source on the host,
    so the watcher is pure overhead and could restart the script under a
