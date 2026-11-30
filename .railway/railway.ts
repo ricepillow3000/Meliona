@@ -17,7 +17,7 @@ import { defineRailway, github, project, service } from "railway/iac";
 // `railway config plan` (read-only preview) and `railway config apply`.
 export default defineRailway(() => {
   const web = service("Summer-2026-Quant-Project-Risk-Engine-Blueprint", {
-    source: github("ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint", {
+    source: github("ricepillow3000/Meliona", {
       branch: "main",
     }),
     build: { builder: "RAILPACK", buildEnvironment: "V3" },

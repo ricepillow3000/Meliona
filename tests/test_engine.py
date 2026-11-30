@@ -7288,6 +7288,14 @@ def test_every_github_link_names_the_repo_as_it_is_called_today():
     assert len(found) >= 3, found
     old = [(n, m) for n, m in found if m != "Meliona"]
     assert not old, f"old repo name in a link: {old}"
+    name = hero.REPO_URL.rsplit("/", 1)[1]
+    railway = (root / ".railway" / "railway.ts").read_text(encoding="utf-8")
+    assert re.findall(r'github\("ricepillow3000/([^"]+)"', railway) == [name], \
+        "Railway's source must name the repo as it is called today"
+    runbook = (root / "RUNBOOK.md").read_text(encoding="utf-8")
+    assert "Summer-2026-Quant-Project-Risk-Engine-Blueprint" not in runbook
+    step = re.search(r"Deploy from GitHub repo(.*?)\n\d+\. ", runbook, re.S).group(1)
+    assert f"`{name}`" in step, "the first-deploy step must name the repo to pick"
 
 
 def test_the_tab_strip_tells_one_story():
