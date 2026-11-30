@@ -7249,6 +7249,39 @@ def test_usage_counts_are_anonymous_hourly_and_reset_at_midnight():
     assert "meliona.usage" in runbook
 
 
+def test_every_link_to_the_code_uses_the_repos_name_today():
+    """John renamed the repo to Meliona (2026-11-30). GitHub forwards an old
+    name only until another repo takes it, so every link and badge says
+    ricepillow3000/Meliona. The site's railway.app address and Railway's own
+    label for the service keep the first name: those live on Railway."""
+    import re
+
+    import hero
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    old = ("Summer-2026-Quant-" + "Project-Risk-Engine-Blueprint", "Meliona-" + "Risk-Engine")
+    railway_label = 'service("' + old[0] + '"'
+    owned = re.compile(r"ricepillow3000/([A-Za-z0-9_-]+)")
+    skip = {".git", "node_modules", "data", "logs", "__pycache__"}
+    offenders, scanned = [], 0
+    for path in root.rglob("*"):
+        if not path.is_file() or skip & set(path.relative_to(root).parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue                                # images, fonts
+        scanned += 1
+        for n, ln in enumerate(text.splitlines(), 1):
+            ln = ln.replace(railway_label, "")
+            if any(o in ln for o in old) or set(owned.findall(ln)) - {"Meliona", "meliona"}:
+                offenders.append(f"{path.relative_to(root)}:{n}")
+    assert scanned > 60, f"only {scanned} files read - the scan is not seeing the repo"
+    assert not offenders, ("the repo is ricepillow3000/Meliona now - write that name, "
+                           "not an old one, in: " + str(offenders))
+    assert hero.REPO_URL == "https://github.com/ricepillow3000/Meliona", hero.REPO_URL
+
+
 def test_the_footer_links_to_the_source_code():
     """John, 2026-11-04 (launch list): the footer names Privacy, Terms and
     Accessibility on GitHub but never the code itself - for a portfolio piece,
