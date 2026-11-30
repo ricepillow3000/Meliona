@@ -312,7 +312,7 @@ merges "Durand" (Old French, "enduring/built to withstand hard times") with
 "Pride · Integrity" tagline, and into the Grit Zone feature (below), which
 scores assets on resilience and perseverance rather than market mood.
 
-- **Repo:** https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint
+- **Repo:** https://github.com/ricepillow3000/Meliona
 - **Local path:** `C:\Users\john4\Claude\Projects\risk-engine`
 - **Stack:** Python 3.14 · numpy, pandas, scipy · yfinance · Streamlit · Plotly
 - **Ship target:** live deployment by Aug 23, 2026
