@@ -2605,8 +2605,9 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
     import re
 
     root = pathlib.Path(__file__).resolve().parent.parent
-    pages = {f: (root / f).read_text(encoding="utf-8") for f in
-             ("main.py", "hero.py", "public/404.html", "prototypes/war_room.html")}
+    import hero
+    pages = {f: (root / f).read_text(encoding="utf-8").replace("__REPO__", hero.REPO_URL)
+             for f in ("main.py", "hero.py", "public/404.html", "prototypes/war_room.html")}
     every = "\n".join(pages.values())
     ids = set(re.findall(r'id=["\']([\w-]+)["\']', every))
     hrefs = set()
@@ -2614,7 +2615,8 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
         hrefs |= set(re.findall(r'href=["\']([^"\'{}]+)["\']', text))
         hrefs |= set(re.findall(r'\]\(((?:https?|mailto|tel):[^)\s]+|#[^)\s]+)\)', text))
     assert len(hrefs) >= 5, f"too few links found - the scan is broken: {hrefs}"
-    repo = "https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/"
+    repo = hero.REPO_URL + "/blob/main/"
+    assert sum(h.startswith(repo) for h in hrefs) >= 3, "the footer's repo-file links were not scanned"
     for h in hrefs:
         if h.startswith("#"):
             assert h[1:] in ids, f"in-page link {h} lands on no id"
@@ -7136,7 +7138,9 @@ def test_the_cookie_notice_informs_once_and_never_blocks():
     # the words, and the same privacy page the footer opens
     assert "This site uses one cookie, needed for security, and no tracking." in js
     url = re.search(r"var PRIVACY = '([^']+)'", js).group(1)
-    assert f'href="{url}"' in main, "the notice and the footer must open the same privacy page"
+    import hero
+    assert f'href="{url}"' in main.replace("__REPO__", hero.REPO_URL), \
+        "the notice and the footer must open the same privacy page"
     assert ">OK</button>" in js and 'type="button"' in js
     # informs, never walls: no accept/reject, nothing covering the page, and
     # the stack lets clicks through everywhere but on its own boxes
@@ -7257,10 +7261,33 @@ def test_the_footer_links_to_the_source_code():
     main = (root / "main.py").read_text(encoding="utf-8")
     foot = main[main.index('<div class="meliona-footer">'):]
     row = next(ln for ln in foot.splitlines() if "Source code on GitHub" in ln)
-    assert ('<a href="https://github.com/ricepillow3000/'
-            'Summer-2026-Quant-Project-Risk-Engine-Blueprint">Source code on GitHub</a>') in row
+    assert '<a href="__REPO__">Source code on GitHub</a>' in row
+    assert ".replace(\"__REPO__\", REPO_URL)" in main
     acc = foot.index(">Accessibility</a>")
     assert acc < foot.index("Source code on GitHub") < foot.index("</div>", acc) + 200
+
+
+def test_every_github_link_names_the_repo_as_it_is_called_today():
+    """The repo was renamed twice and the old links only worked through
+    GitHub's forwarding; every link a visitor uses names the repo today."""
+    import os
+    import re
+    import hero
+    root = pathlib.Path(__file__).resolve().parent.parent
+    assert hero.REPO_URL == "https://github.com/ricepillow3000/Meliona"
+    real = os.environ.get("GITHUB_REPOSITORY")
+    if real:
+        assert hero.REPO_URL.lower().endswith("/" + real.lower()), (
+            f"the repo is now {real}: change hero.REPO_URL")
+    files = [root / n for n in ("main.py", "hero.py", "tools/public_files.py",
+                                "README.md", "showcase/README.md", "PROGRESS.md")]
+    files += sorted(root.glob("static/*.js")) + sorted(root.glob("public/*.html"))
+    found = [(f.name, m) for f in files if f.exists()
+             for m in re.findall(r"github\.com/ricepillow3000/([A-Za-z0-9_.-]+)",
+                                 f.read_text(encoding="utf-8"))]
+    assert len(found) >= 3, found
+    old = [(n, m) for n, m in found if m != "Meliona"]
+    assert not old, f"old repo name in a link: {old}"
 
 
 def test_the_tab_strip_tells_one_story():

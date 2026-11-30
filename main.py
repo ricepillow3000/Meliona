@@ -39,7 +39,7 @@ from src.observability import (count_preset, count_session, host_setting, log_in
 from src.scenarios import HISTORICAL_REGIMES, replay_returns
 from hero import (N_PATHS, CONTACT_MAX, CONTACT_NAME_MAX, CONTACT_TOPICS, RESPONSE_TIME,
                   RESPONSE_WINDOW, about_html, contact_mailto, crest_engraving, faq_html, story_html,
-                  hero_html, profile_marks, LINKEDIN_URL, PRIVACY_URL,
+                  hero_html, profile_marks, LINKEDIN_URL, PRIVACY_URL, REPO_URL,
                   CONTACT_EMAIL as _CONTACT_DEFAULT)
 from src.liquidity import (days_to_liquidate, liquidity_profile,
                            liquidity_adjusted_cvar)
@@ -2541,10 +2541,10 @@ st.markdown("""
   </div>
   <div class="f-bar">
     <div class="f-links">Support: <a href="mailto:__SUPPORT__?subject=Meliona%20%E2%80%93%20session%20__REF__">__SUPPORT__</a>__PHONE__
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/PRIVACY.md">Privacy</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/TERMS.md">Terms</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/ACCESSIBILITY.md">Accessibility</a>
-      &middot; <a href="https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint">Source code on GitHub</a></div>
+      &middot; <a href="__REPO__/blob/main/PRIVACY.md">Privacy</a>
+      &middot; <a href="__REPO__/blob/main/TERMS.md">Terms</a>
+      &middot; <a href="__REPO__/blob/main/ACCESSIBILITY.md">Accessibility</a>
+      &middot; <a href="__REPO__">Source code on GitHub</a></div>
     <div>No accounts &middot; no tracking &middot; session reference <span class="f-ref">__REF__</span> (quote it when you write in)</div>
   </div>
   <div class="f-bar">
@@ -2556,7 +2556,7 @@ st.markdown("""
   </div>
 </div>
 """.replace("__MARKS__", profile_marks("f-mark")).replace("__SUPPORT__", SUPPORT_EMAIL)
-   .replace("__REF__", SESSION_REF).replace(
+   .replace("__REF__", SESSION_REF).replace("__REPO__", REPO_URL).replace(
     "__PHONE__", f' &middot; <a href="tel:{SUPPORT_TEL}">{SUPPORT_PHONE}</a>' if SUPPORT_PHONE else "")
    .replace("__NCRISES__", str(len(HISTORICAL_REGIMES))),
     unsafe_allow_html=True)

@@ -27,7 +27,7 @@
   if (W.__melionaNotice || !D.body) return;          // one copy per page
 
   var KEY = 'meliona-cookie-notice';
-  var PRIVACY = 'https://github.com/ricepillow3000/Summer-2026-Quant-Project-Risk-Engine-Blueprint/blob/main/PRIVACY.md';
+  var PRIVACY = 'https://github.com/ricepillow3000/Meliona/blob/main/PRIVACY.md';
   var PHONE = W.matchMedia('(max-width: 640px)');
   var HERO_CTA = '#hero .cta-btn', ENGINE = 'engine';
 
