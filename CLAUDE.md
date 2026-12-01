@@ -120,6 +120,6 @@ These come from the project's design intent and should guide any feature work, n
 - Commit messages and PR descriptions: short, casual, friendly, everyday words a 6th grader gets.
 - Never rewrite pushed history again. The Meliona rewrite on 2026-11-28 was one time only.
 - Dependabot's own commits stay Dependabot's.
-- Every repo of mine, old and new: a repo I make later gets this rule in its first PR (CLAUDE.md, plus .claude/workflow.md copied from my vault) and the coin-flip auto-merge with its test (.github/scripts/test_automerge.py). Any session that finds one of my repos without them adds them in a small PR before other work.
+- Every repo of mine, old and new: a repo I make later gets this rule in its first PR (CLAUDE.md, plus .claude/workflow.md copied from my vault) and the coin-flip auto-merge with its test (.github/scripts/test_automerge.py). Any session that finds one of my repos without them adds them in a small PR before other work. The git gate refuses a push to a ricepillow3000 repo whose .claude/workflow.md lacks this rule, and blocks a commit message that names a model or links Claude Code.
 - Team repos (like SwayForm): use this rule for my own commits there, but don't edit their files;
   ask me before changing anything that isn't mine.
