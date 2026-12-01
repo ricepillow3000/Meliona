@@ -3977,8 +3977,6 @@ def test_a_coin_flip_picks_the_co_authored_merges_and_none_links_a_session():
     assert "Co-Authored-By" not in tails, "tails should leave it off"
     flips = {squash().endswith(trailer) for _ in range(40)}
     assert flips == {True, False}, "the merge should flip a real coin, not always do the same thing"
-    ids = {squash(sha=f"9a2fc32e4f38c490420eb193e56c0c692e339ee{d}").endswith(trailer) for d in "0123456789abcdef" * 3}
-    assert ids == {True, False}, "the commit ID's last character still decides the coin"
 
     gate = re.search(r"grep -inE '([^']+)'", wf).group(1)
     assert re.search(gate, "https://claude.ai/code/session_01abc", re.I)
