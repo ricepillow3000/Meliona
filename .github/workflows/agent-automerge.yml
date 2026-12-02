@@ -54,6 +54,9 @@ jobs:
             exit 1
           fi
 
+      - name: Merges flip a coin for the co-author line and none links a session
+        run: python3 .github/scripts/test_automerge.py
+
   merge:
     name: automerge merge
     needs: gate
@@ -133,15 +136,14 @@ jobs:
             exit 0
           fi
           title=$(gh pr view "$PR" --json title -q .title)
-          # no Claude Code link in any commit; a coin flip (the head commit ID's last
-          # character, 0-7) picks the co-authored merges, no model name
           body=$(BODY="$(gh pr view "$PR" --json body -q .body)" python3 - <<'PY'
-          import os, re
+          import os, random, re
           drop = re.compile(r"claude\.ai/code|claude\.com/claude-code|^claude-session:|^co-authored-by:.*claude", re.I)
           lines = [ln for ln in os.environ["BODY"].splitlines() if not drop.search(ln)]
           while lines and lines[-1].strip() in ("", "---"):
               lines.pop()
-          if int(os.environ["SHA"][-1], 16) < 8:
+          coin = os.environ.get("COIN") or random.choice(["heads", "tails"])
+          if coin == "heads":
               lines += ["", "Co-Authored-By: Claude <noreply@anthropic.com>"]
           print("\n".join(lines).strip())
           PY
