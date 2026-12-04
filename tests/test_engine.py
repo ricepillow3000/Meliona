@@ -8936,7 +8936,7 @@ def test_the_review_round_of_2026_12_04_keeps_what_the_plain_words_had_dropped()
     assert "The Book and the Grit Zone still treat the stocks as owned." in joined
     assert "stay as they were" not in joined
     grit = dict(hero.FAQS)["What is grit?"].lower()
-    assert "gain" in grit and "rank your names against each other" in grit
+    assert "gain" in grit and "crashes" in grit and "rank your names against each other" in grit
     assert not any("Return per unit of swing" in t for t in rows)
     assert any(t.startswith("Panic view (EWMA): recent days count most, older days fade out") for t in rows)
     said = [t for t in rows if "recent days count most" in t.lower()]

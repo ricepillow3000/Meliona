@@ -239,7 +239,7 @@ STORY = (
     "It will still get some things wrong. When it does, I want to hear it, so I can "
     "fix it and learn.",
     "Meliona does not tell anyone what to buy, and it cannot say how a stock will do. "
-    "It gives people like my dad the evidence to weigh themselves.",
+    "It gives people like my dad evidence to weigh for themselves.",
 )
 
 
@@ -281,8 +281,8 @@ FAQS = (
      "No. It is a student project for learning. It does not tell anyone what to buy "
      "or sell, and nothing here is a forecast. Any model can be wrong."),
     ("What is grit?",
-     "Our word for getting back up. It scores how fast it recovers and how often a year "
-     "ends in a gain. Scores rank your names against each other."),
+     "Getting back up: how fast a stock recovers, how it held up in crashes, how often "
+     "a year ends in a gain. Scores rank your names against each other."),
     ("Does the site store my data?",
      "No. No account, no tracking. Your choices are gone when you close the tab. "
      "The contact form stores nothing. The server keeps only public prices and anonymous logs."),
