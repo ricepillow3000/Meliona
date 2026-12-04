@@ -5248,6 +5248,16 @@ def test_fan_chart_caption_claims_block_resampling_only_when_it_happened():
     # intact").
     assert f"built from runs of real days, {blk['block_days']} days long on average" in caption(blk), caption(blk)
     assert "crash weeks" not in caption(blk), caption(blk)
+    lead_node = _lift_assign(tree, "_cone_lead")
+    assert lead_node is not None, "the cone caption's opening sentence moved"
+
+    def lead(mc):
+        return _exec_nodes([lead_node], {"mc": mc})["_cone_lead"]
+
+    jd_lead = lead(jump_diffusion_mc(long_hist, w, n_simulations=400))
+    assert "stitched from real days" not in jd_lead, jd_lead
+    assert "jump model" in jd_lead, jd_lead
+    assert "stitched from real days" in lead(blk), lead(blk)
 
 
 def test_market_drawdown_shock_compounds_to_the_labelled_drawdown():

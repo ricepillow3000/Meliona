@@ -1870,10 +1870,13 @@ with f_col:
                   else "built one real day at a time: too little history for runs")
                + "."
                if np.isfinite(mc.get("cvar_se", float("nan"))) else "")
+    _cone_lead = ("Each simulated year comes from a jump model fitted to real days"
+                  if mc.get("engine") == "jump-diffusion"
+                  else "Each simulated year is stitched from real days")
     # John, 2026-11-09: long explanations in plain, short words
     st.caption(
-        "Each simulated year is stitched from real days: what could happen, "
-        "not a forecast. Lines are smoothed." + _se_txt
+        f"{_cone_lead}: what could happen, not a forecast. Lines are smoothed."
+        + _se_txt
     )
 
 # ---- The Book: the guided arc, deliberately AHEAD of the tab strip ----
