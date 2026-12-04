@@ -842,20 +842,12 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
 .reveal-on .mask-reveal.is-unmasked { clip-path: inset(0 0 0 0);
     transition: clip-path var(--mask-dur) var(--ease-out) var(--mask-delay, 0ms); }
 
-/* Success: the thank-you receipt confirms with one pulse - a hairline frame
-   that leaves the card and fades - and its rows arrive 30ms apart. */
-.thanks-card, [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) { position: relative; }
-.thanks-card::after, [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"])::after {
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) { position: relative; }
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"])::after {
     content: ""; position: absolute; inset: -3px 0 0 0; border: 1px solid #2E2A25;
     pointer-events: none; opacity: 0; animation: success-pulse 900ms var(--ease-out) 150ms both; }
 @keyframes success-pulse { from { opacity: .6; transform: scale(1); }
                            to   { opacity: 0;  transform: scale(1.02, 1.06); } }
-.thanks-card .thanks-row { animation: settle var(--settle) var(--ease-out) backwards; }
-/* (the card's first <div> is its title: the rows are divs 2, 3, ...) */
-.thanks-card .thanks-row:nth-of-type(3) { animation-delay: 30ms; }
-.thanks-card .thanks-row:nth-of-type(4) { animation-delay: 60ms; }
-.thanks-card .thanks-row:nth-of-type(5) { animation-delay: 90ms; }
-.thanks-card .thanks-row:nth-of-type(n+6) { animation-delay: 120ms; }
 
 /* Skeleton status line - sits on the band, in the hero's left gutter */
 #boot-skel .sk-load { position: absolute; bottom: 28px;
@@ -1010,29 +1002,11 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
     line-height: 1.4 !important; color: #3F3B35; margin: 0 !important; padding: 0 !important; }
 .faq-a { font-family: Georgia, serif; font-size: 1rem; line-height: 1.6; color: #4A4640; margin: 0;
     padding: 0 0 22px; }
-/* Contact: the heading, then the form beside a small receipt of the facts. */
 .contact-head { display: flex; flex-direction: column; align-items: flex-start; gap: 18px;
     padding: 88px 0 18px; scroll-margin-top: 28px; }
 .contact-head > .ar-rule { max-width: 560px; }
 .contact-sub { font-family: Georgia, serif; font-size: 1.0625rem; line-height: 1.6;
     color: #4A4640; max-width: 620px; margin: 0; }
-.contact-aside, .thanks-card { border-top: 3px solid #2E2A25; }
-.thanks-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px;
-    align-items: baseline; padding: 13px 0 12px; border-bottom: 1px solid rgba(63,59,53,.18);
-    font-family: Georgia, serif; font-size: 1rem; color: #4A4640; }
-.thanks-row b { color: #3F3B35; text-align: right; overflow-wrap: anywhere; }
-.thanks-row a { color: #3F3B35; }
-.contact-note { font-family: Georgia, serif; font-size: 0.9375rem; line-height: 1.6;
-    color: #5D574D; margin: 14px 0 0; }
-/* The thank-you state: the receipt's label voice over the facts. */
-.thanks-card { max-width: 720px; margin: 0 0 18px; }
-.thanks-t { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700;
-    font-size: 0.8125rem; line-height: 1.5; letter-spacing: .2em; text-transform: uppercase;
-    color: #6A5030; padding: 14px 0 12px; border-bottom: 1px solid rgba(63,59,53,.28); }
-.thanks-p { font-family: Georgia, serif; font-size: 1.125rem; line-height: 1.6; color: #3F3B35;
-    margin: 16px 0 6px; }
-.thanks-keep { font-family: Georgia, serif; font-size: 0.9375rem; color: #5D574D; margin: 14px 0 0; }
-.thanks-keep a { color: #6A5030; }
 .st-key-contact_zone { max-width: 1080px; }
 /* Case studies (Crisis Conviction): one ruled row per crisis - its name,
    then the fall, the way back and a year later, each a label, a number in
@@ -1317,7 +1291,7 @@ body:has([data-testid="stStatusWidgetRunningIcon"])::after { content: "Updating\
 :root { --ring: #6A5030; }
 .showcase-row, .meliona-footer, .about-band { --ring: #C6A26B; }
 a.cta-btn:focus-visible, a.cta-link:focus-visible, .meliona-footer a.f-box:focus-visible,
-a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .thanks-row a:focus-visible {
+a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:focus-visible {
     outline: 2px solid var(--ring) !important; outline-offset: 3px !important;
     box-shadow: none !important; border-radius: 0 !important; }
 /* The page's scroller takes a Tab stop (Streamlit makes it focusable so the
@@ -1586,8 +1560,8 @@ html { font-kerning: normal; text-rendering: optimizeLegibility;
 [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
 [data-testid="stMain"] [data-testid="stCaptionContainer"] p,
 [data-testid="stMain"] [data-testid="stMarkdownContainer"] li,
-.story-p, .faq-a, .book-lede, .book-text, .about-bio, .hero-sub, .contact-sub, .contact-note,
-.verdict-sentence, .thanks-p, .slab-note, .read-me p {
+.story-p, .faq-a, .book-lede, .book-text, .about-bio, .hero-sub, .contact-sub,
+.verdict-sentence, .slab-note, .read-me p {
     max-width: 68ch; text-wrap: pretty; }
 /* A figure is never broken: "pretty" would undo the nowrap a slider's value
    label inherits, and "20" stood as a 2 over a 0 under the thumb. */
@@ -1609,12 +1583,12 @@ html { font-kerning: normal; text-rendering: optimizeLegibility;
     outline: 2px solid #6A5030; outline: 2px solid oklch(44% 0.06 70); outline-offset: 3px; }
 /* Affordance: a link inside a sentence is underlined, quietly, and the line
    firms up under the pointer. */
-:where(.story-p, .faq-a, .about-bio, .contact-sub, .contact-note, .book-lede,
+:where(.story-p, .faq-a, .about-bio, .contact-sub, .book-lede,
        [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
        [data-testid="stMain"] [data-testid="stCaptionContainer"] p) a {
     text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
     text-decoration-color: #9A7B4F; text-decoration-color: color-mix(in oklch, currentColor 45%, transparent); }
-:where(.story-p, .faq-a, .about-bio, .contact-sub, .contact-note, .book-lede,
+:where(.story-p, .faq-a, .about-bio, .contact-sub, .book-lede,
        [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
        [data-testid="stMain"] [data-testid="stCaptionContainer"] p) a:hover {
     text-decoration-thickness: 2px; text-decoration-color: currentColor; }
@@ -1635,7 +1609,6 @@ html { font-kerning: normal; text-rendering: optimizeLegibility;
       display: inline-flex; align-items: center; justify-content: center; }
   [data-testid="stSelectbox"] [role="combobox"], [data-testid="stMultiSelect"] [role="combobox"],
   [data-testid="stSelectbox"] button, [data-testid="stMultiSelect"] button { min-height: 44px; min-width: 44px; }
-  .thanks-row a { display: inline-flex; align-items: center; min-height: 44px; }
   .meliona-footer .f-links a { display: inline-block; min-width: 44px; text-align: center; }
 }
 

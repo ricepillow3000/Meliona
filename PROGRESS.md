@@ -541,15 +541,11 @@ risk-engine/
   and the load-bearing claims in the policy docs.
 
 - ✅ **Support mailbox + beta channel + restore drill** (2026-08-26) - support
-  moved off the personal address to the project mailbox
-  `meleona.support@gmail.com`, forwarded to the personal inbox, overridable per
-  deployment with `MELIONA_SUPPORT_EMAIL`; a regression test now FAILS if the
-  personal address reappears in the app or in any public document. Creating the
-  mailbox and turning on forwarding is a manual, phone-verified step, so it is
-  written up in `RUNBOOK.md` §6b and is a blocking item in
-  `LAUNCH_CHECKLIST.md`. Also shipped from the remaining checklist items:
+  moved off the personal address to a project mailbox (both addresses were
+  removed on 2026-12-04: LinkedIn and GitHub issues replace them). Also shipped
+  from the remaining checklist items:
   `MELIONA_CHANNEL=beta` puts a beta notice plus a one-click "report this
-  session" mailto (session reference already in the subject) on pre-release
+  session" link (session reference already in the subject) on pre-release
   deploys only, and `tools/warm_cache.py` warms every preset after a deploy -
   `--drill` forces real fetches and prints the cold-refill time, which is the
   recovery-time objective for the only regenerable state this app has. 113/113.
@@ -949,8 +945,7 @@ risk-engine/
   `assets/logo.svg`; the share image got the crest and the new spelling in
   place. Then every "Meleona" became "Meliona" (words, CSS classes, glide
   globals, log file, build tag, setting names). Two deliberate leftovers: the
-  mailbox `meleona.support@gmail.com` (a Gmail address cannot be renamed -
-  RUNBOOK §6b says how to move), and `observability.host_setting()` still
+  mailbox (gone since 2026-12-04), and `observability.host_setting()` still
   reads `MELEONA_*` so a variable already set on Railway keeps working.
 - ✅ **The crest, beige and unframed, ripples on hover (2026-10-29)** - John
   chose the beige pieces, asked for the glossy square plate to go, for the
@@ -1494,10 +1489,9 @@ two paid-vendor-dependent pieces remain explicit backlog items:
   portrait (`tools/portrait.py`: 4:5 crop, one global warm grade, AVIF/WebP/
   JPEG at 480x600) on a stone block with his LinkedIn, GitHub and Handshake
   links (monochrome marks, new tab, `noopener noreferrer me`), also in the
-  footer. "Contact John" beside the hero's button glides to a contact form
-  that, with no mail server, prepares a `mailto:` email in the visitor's own
-  app and shows a thank-you state (response time: 2 business days;
-  `public/thanks.html` to keep); nothing is sent, logged or stored. Crisis
+  footer. "Contact John" beside the hero's button glides to the contact
+  block (a form and thank-you page until 2026-12-04, now two buttons: LinkedIn
+  and a GitHub issue; response time: 2 business days). Crisis
   Conviction gained three case studies read from the live crisis table
   (`crisis_forward_returns` now returns the days back to the old peak). Five
   plain questions on the page, served with Person and WebApplication as
@@ -1506,3 +1500,14 @@ two paid-vendor-dependent pieces remain explicit backlog items:
   fixed for every button. LAUNCH_CHECKLIST #170-#186 (map and directions,
   reviews: N/A). Tests: the contact form, the thank-you page, the schema and
   FAQ, the builder block, the case studies.
+
+- ✅ **No email address anywhere (ME-42, 2026-12-04)** - John's decision: the
+  contact form, the thank-you state and `public/thanks.html` are gone, and so
+  are both addresses and every mail link, on the site and in the docs. The
+  contact block is two buttons, "Message John on LinkedIn" and "Open an issue
+  on GitHub"; support lines (footer, maintenance page, beta banner, privacy
+  panel) point to LinkedIn and a new-issue link whose title carries only the
+  session reference. `MELIONA_SUPPORT_EMAIL` and `MELIONA_CONTACT_EMAIL` are
+  gone. The phone number and `MELIONA_SUPPORT_PHONE` went too, at John's
+  word. Checks: `test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file`,
+  `test_the_contact_block_is_two_buttons_and_no_form`.

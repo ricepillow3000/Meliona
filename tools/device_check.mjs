@@ -220,7 +220,7 @@ for (const dev of names) {
   await page.goto(url);
   await page.waitForSelector('.verdict-number');
   step('headline drawn');
-  await page.waitForFunction(() => /meleona\.support@gmail\.com/.test(document.body.textContent), null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.textContent.includes('Open an issue on GitHub'), null, { timeout: 180000 });
   await settle(page);
   await page.waitForTimeout(3000);             // hero fly-in settles
 

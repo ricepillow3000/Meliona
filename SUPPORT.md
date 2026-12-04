@@ -1,17 +1,15 @@
 # Support
 
-**Email: meleona.support@gmail.com** · **Phone: [770-265-9930](tel:+17702659930)**
+**[Message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/)** · **[Open an issue on GitHub](https://github.com/ricepillow3000/Meliona/issues/new)**
 
 **Response time: John replies within 2 business days.** This is a student
 portfolio project run by one person, so that is a promise of effort, not a
 service-level guarantee.
 
-The quickest way to write is the **Contact** form at the foot of the page: pick
-a topic (Question, Feedback, Recruiting or Report a problem), write up to 1,000
-characters, and it opens an email in your own email app with your words and
-your session reference already filled in. The site has no mail server, so you
-send it yourself - nothing leaves until you press send. Email is best for a
-problem report, because the session reference below travels with it.
+The page has no contact form and no email address: the two buttons at its foot
+open LinkedIn and a new GitHub issue. An issue is public, so put no private
+details in it. The footer's issue link already carries your session reference
+in its title, which is best for a problem report.
 
 ## Reporting a problem
 
@@ -42,24 +40,13 @@ follow-up:
 
 ## Security reports
 
-Email the same address with `SECURITY` in the subject: what the issue is and
-how to reproduce it, with a reasonable window to fix it before publishing.
-There is no bounty - this is a student project - but credit goes in the commit
-that fixes it.
+[Message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/) with what the issue is and how to reproduce
+it, and do not post the details in a public issue. Allow a reasonable window to
+fix it before publishing. There is no bounty - this is a student project - but
+credit goes in the commit that fixes it.
 
 ## Privacy requests
 
 See `PRIVACY.md`. There is no account to delete. To have log lines carrying
-your session reference purged early, email that reference.
-
-## About this address
-
-`meleona.support@gmail.com` is a project mailbox, not a personal one: it is
-published on a public page, so it will attract spam, and a dedicated address
-can be filtered, forwarded or handed on without touching a personal inbox.
-Mail sent to it is **forwarded to the maintainer's personal inbox**, so there
-is one place to watch.
-
-The address lives in a single constant (`SUPPORT_EMAIL` in `main.py`) and can
-be overridden per deployment with the `MELIONA_SUPPORT_EMAIL` environment
-variable - no redeploy needed to change where support mail goes.
+your session reference purged early, open an issue or message John, quoting
+that reference.

@@ -2597,11 +2597,11 @@ def test_the_security_review_holes_in_serve_stay_closed():
 
 
 def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
-    """John, 2026-11-04: fix broken links, make the email and phone clickable,
+    """John, 2026-11-04: fix broken links, make the phone clickable,
     remove placeholder text. Every in-page link (#id) lands on an id the page
     renders, every link to this repository's files names a file that exists,
-    the email is a mailto: link, the phone a tel: link in international form
-    (and can be hidden from the host), and no placeholder words reach a page."""
+    the support lines are LinkedIn and GitHub issue links (no phone since
+    2026-12-04), and no placeholder words reach a page."""
     import re
 
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -2612,7 +2612,7 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
     hrefs = set()
     for text in pages.values():
         hrefs |= set(re.findall(r'href=["\']([^"\'{}]+)["\']', text))
-        hrefs |= set(re.findall(r'\]\(((?:https?|mailto|tel):[^)\s]+|#[^)\s]+)\)', text))
+        hrefs |= set(re.findall(r'\]\(((?:https?|tel):[^)\s]+|#[^)\s]+)\)', text))
     assert len(hrefs) >= 5, f"too few links found - the scan is broken: {hrefs}"
     repo = "https://github.com/ricepillow3000/Meliona/blob/main/"
     for h in hrefs:
@@ -2621,12 +2621,7 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
         elif h.startswith(repo):
             assert (root / h[len(repo):]).is_file(), f"link to a missing file: {h}"
     main = pages["main.py"]
-    assert 'href="mailto:__SUPPORT__' in main, "the footer email is not clickable"
-    assert 'href="tel:{SUPPORT_TEL}"' in main, "the footer phone is not tap-to-call"
-    default = re.search(r'host_setting\("SUPPORT_PHONE", "([^"]+)"\)', main).group(1)
-    digits = re.sub(r"\D", "", default)
-    assert len(digits) == 10 and f"+1{digits}" == "+17702659930", default
-    assert '{"off", "none", "0", ""}' in main, "the phone cannot be hidden from the host"
+    assert 'href="__ISSUE__"' in main and 'href="__LINKEDIN__"' in main, "the footer support links are gone"
     banned = re.compile(r"lorem|ipsum|\bTODO\b|\bTBD\b|\bFIXME\b|coming soon|"
                         r"your name here|example\.com", re.I)
     for f in ("main.py", "hero.py", "public/404.html", "prototypes/war_room.html", "README.md",
@@ -2728,18 +2723,16 @@ def test_outbound_spend_cap_charges_then_refuses():
 
 def test_kill_switch_and_support_address_are_wired():
     """The kill switch must stop the script BEFORE any market-data call, and
-    the support address must live in exactly one place."""
+    the support line must be LinkedIn and GitHub issues, never an address."""
     source = (pathlib.Path(__file__).resolve().parent.parent
               / "main.py").read_text(encoding="utf-8")
     assert 'host_setting("MAINTENANCE")' in source
     kill = source.index('host_setting("MAINTENANCE")')
     assert "st.stop()" in source[kill:kill + 900], "maintenance mode never stops the run"
     assert kill < source.index("load_universe("), "kill switch runs after a data call"
-    assert source.count("SUPPORT_EMAIL = host_setting(") == 1, "support address is duplicated"
-    assert "meleona.support@gmail.com" in source, "project mailbox not wired"
-    assert "john4000.nguyen@gmail.com" not in source, (
-        "personal address is published in the app - use the project mailbox")
-    assert "MELIONA_SUPPORT_EMAIL" in source, "address is not env-overridable"
+    maintenance = source[kill:source.index("st.stop()", kill)]
+    assert "LINKEDIN_URL" in maintenance and "issue_url()" in maintenance, "the maintenance page lost its support links"
+    assert "SUPPORT_EMAIL" not in source and "CONTACT_EMAIL" not in source
     # Phased release: the beta banner is opt-in per deployment.
     assert 'MELIONA_CHANNEL' in source and 'RELEASE_CHANNEL == "beta"' in source
     # setup_logging() must run before anything can fail interestingly
@@ -2773,17 +2766,8 @@ def test_launch_documents_exist_and_say_the_load_bearing_things():
     checklist = (root / "LAUNCH_CHECKLIST.md").read_text(encoding="utf-8").lower()
 
     for doc in (privacy, terms, support, checklist):
-        assert "meleona.support@gmail.com" in doc
-    # John chose (2026-11-05) to take contact-form mail at his own Gmail; the
-    # privacy policy must then say so, where it says where that email goes.
-    # Everywhere else support stays on the project mailbox, and his address
-    # appearing in any other public document is still a leak.
-    assert "john4000.nguyen@gmail.com" in privacy, "the policy must name where contact mail goes"
-    for doc in (terms, support, checklist):
-        assert "john4000.nguyen@gmail.com" not in doc, (
-            "a personal address leaked into a public document")
-    # The mailbox is a manual, pre-launch step - the runbook must carry it.
-    assert "forwarding" in runbook and "meleona.support@gmail.com" in runbook
+        assert "linkedin.com/in/johnnguyen3000" in doc or "github issue" in doc, "a document lost its way to reach John"
+    assert "no contact form" in privacy, "the policy must say there is no contact form"
     assert "no sign-up" in privacy and "session reference" in privacy
     # the outside services it names are the allowlist's (Yahoo only since the
     # Security Master left), and the cookie table names what a browser gets
@@ -2959,13 +2943,8 @@ def test_captions_and_small_labels_clear_aa_after_their_opacity():
 # (#F1EDE5) and a tile (#E9E4DB). Dark: the charcoal bands and the footer.
 BEIGE_GROUNDS = ("#EDE9E3", "#F1EDE5", "#E9E4DB", "#D4CDBF")
 CHARCOAL = "#3F3B35"
-# Selectors whose words sit on a charcoal band: the showcase band, the footer,
-# the boot veil's status line (painted over the band's stand-in), the hero's
-# receipt, the About block (ME-28 part 4) and the stone half of
-# public/thanks.html. #3F3B35 is the lightest stone on the page (the bands are
-# now #2E2A25 and #26221E), so clearing it clears them all.
 ON_DARK = (".showcase-row", ".meliona-footer", ".sk-load", ".hero-stats", ".hreceipt", ".hstat",
-           ".about-band", ".stone")
+           ".about-band")
 
 
 def _text_colour_failures(css: str) -> list:
@@ -3006,7 +2985,6 @@ def test_text_colours_meet_wcag_aa():
     root = pathlib.Path(__file__).resolve().parent.parent
     css = (root / "static" / "app.css").read_text(encoding="utf-8")
     page404 = (root / "public" / "404.html").read_text(encoding="utf-8")
-    thanks = (root / "public" / "thanks.html").read_text(encoding="utf-8")
 
     # sanity: the formula agrees with the published reference pair
     assert abs(_contrast("#FFFFFF", "#000000") - 21.0) < 0.01
@@ -3017,7 +2995,7 @@ def test_text_colours_meet_wcag_aa():
     assert _text_colour_failures(".x { color: #B4AB9B; }")
     assert _text_colour_failures(".b:hover { background-color: #9A7B4F; color: #241F1A; }")
 
-    bad = _text_colour_failures(css) + _text_colour_failures(page404) + _text_colour_failures(thanks)
+    bad = _text_colour_failures(css) + _text_colour_failures(page404)
     assert not bad, bad
     sub = _re.search(r"\.panel-head \.s\s*\{[^}]*?(?<![-\w])color:\s*(#[0-9A-Fa-f]{6})", css)
     assert sub and _contrast(sub.group(1), "#EDE9E3") >= 4.5, \
@@ -3092,7 +3070,7 @@ def test_accessibility_statement_matches_what_the_app_does():
     app = (root / "main.py").read_text(encoding="utf-8")
     map_html = (root / "prototypes" / "war_room.html").read_text(encoding="utf-8")
 
-    assert "meleona.support@gmail.com" in doc
+    assert "github.com/ricepillow3000/Meliona/issues" in doc and "linkedin.com/in/johnnguyen3000" in doc
     assert "WCAG 2.2" in doc
     assert "Known gaps" in doc, "a statement with no gaps section is an overclaim"
     for gap in ("Streamlit", "Plotly", "No user testing"):
@@ -6623,9 +6601,9 @@ def test_the_download_asks_again_only_for_a_dropped_name_and_only_with_budget():
 
 
 def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
-    """2026-11-13 audit: the support and contact e-mails, the phone and the
-    site URL went from the host's environment into HTML attributes, a mailto
-    link and robots.txt as typed. Only John's Railway account sets them, but a
+    """2026-11-13 audit: the site URL went from the host's environment into
+    HTML attributes and robots.txt as typed (2026-12-04: the e-mail and phone
+    settings left with the contact details). Only John's Railway account sets them, but a
     stray quote or newline would break the page or add robots rules. Each is
     checked against its shape when read; anything else is the default."""
     import os
@@ -6634,10 +6612,6 @@ def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
     import tools.public_files as pf
 
     cases = {
-        "SUPPORT_EMAIL": ("help@example.com",
-                          ['a@b.com"><script>alert(1)</script>', "a@b.com\nBcc: x@y.z", "not-an-email"]),
-        "CONTACT_EMAIL": ("john@example.org", ["<b>@x.com", "x@y.com?subject=hi"]),
-        "SUPPORT_PHONE": ("(770) 265-9930", ["770<script>", "+1 770 265 9930\n<b>"]),
         "SITE_URL": ("https://meliona.example.com",
                      ["https://x.com\nDisallow: /", "http://x.com", "javascript:alert(1)",
                       'https://x.com/"><script>']),
@@ -6650,8 +6624,6 @@ def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
             for value in bad:
                 os.environ[f"MELIONA_{name}"] = value
                 assert host_setting(name, "DEFAULT") == "DEFAULT", f"{name} took {value!r}"
-        os.environ["MELIONA_SUPPORT_PHONE"] = "off"
-        assert host_setting("SUPPORT_PHONE", "DEFAULT") == "off", "the phone's off switch broke"
     finally:
         for k, v in saved.items():
             os.environ.pop(f"MELIONA_{k}", None)
@@ -7067,24 +7039,24 @@ def test_the_engines_controls_speak_plain_words_first():
     assert '["Equal weight", "Risk parity"]' in src and '["Ledoit-Wolf", "Sample", "EWMA"]' in src
 
 
-def test_the_contact_form_writes_to_john_and_linkedin_is_the_second_way():
-    """John, 2026-11-05: his personal email for contact ("I'm more active
-    there") and LinkedIn as a way of communicating too. The form, its aside,
-    the thank-you state and public/thanks.html use CONTACT_EMAIL; support mail
-    stays on the project mailbox. The title is a heading by role, so the page
-    has one #contact (Streamlit's automatic heading anchor made a second)."""
+def test_the_contact_block_has_one_contact_heading_and_names_both_ways_in():
+    """John, 2026-12-04: LinkedIn and a GitHub issue are the two ways to write
+    to him, and neither carries visitor text. The title is a heading by role,
+    so the page has one contact anchor (Streamlit's automatic heading anchor made a
+    second). The issue link's title carries the session reference only."""
     import hero
+    from urllib.parse import parse_qs, urlsplit
     root = pathlib.Path(__file__).resolve().parent.parent
     src = (root / "main.py").read_text(encoding="utf-8")
-    assert hero.CONTACT_EMAIL == "john4000.nguyen@gmail.com"
-    assert 'CONTACT_EMAIL = host_setting("CONTACT_EMAIL", _CONTACT_DEFAULT)' in src
-    assert "contact_mailto(CONTACT_EMAIL," in src and "contact_mailto(SUPPORT_EMAIL" not in src
-    assert src.count("mailto:{CONTACT_EMAIL}") == 2 and src.count("{LINKEDIN_URL}") == 2
-    # both addresses, each with its job, in the aside and the thank-you state
-    assert src.count('<span>Meliona support</span><b><a href="mailto:{SUPPORT_EMAIL}">') == 2
-    page = (root / "public" / "thanks.html").read_text(encoding="utf-8")
-    assert hero.CONTACT_EMAIL in page and "meleona.support@gmail.com" in page
-    assert '<div class="showcase-title" role="heading" aria-level="2">A question, a role, or a number that looks wrong</div>' in src
+    block = hero.contact_html()
+    assert block.count('id="contact"') == 1 and src.count("contact_html()") == 1
+    assert '<div class="showcase-title" role="heading" aria-level="2">A question, a role, or a number that looks wrong</div>' in block
+    assert hero.RESPONSE_TIME in block and "<h2" not in block
+    assert hero.issue_url() == f"{hero.REPO_URL}/issues/new"
+    url = hero.issue_url("AB12CD34")
+    assert urlsplit(url).path.endswith("/issues/new") and " " not in url
+    assert parse_qs(urlsplit(url).query) == {"title": ["Session AB12CD34"]}
+    assert src.count("LINKEDIN_URL") >= 2 and "issue_url(" in src
     assert hero.LINKEDIN_URL in dict((n, u) for n, u, _ in hero.PROFILE_LINKS).values()
     assert "Computer Information Systems" in hero.PERSON_ROLE and "AI & Analytics" in hero.ABOUT_BIO
     # John, 2026-11-09: his own words, first person, passionate about building
@@ -7422,87 +7394,6 @@ def test_the_tab_strip_tells_one_story():
 # ---- ME-28 part 4 (John, 2026-11-05): the builder, a contact form, a
 # thank-you state and page, case studies, five questions and the schema ----
 
-def test_the_contact_form_prepares_an_email_and_keeps_nothing():
-    """There is no mail server and no database, so the form's honest analogue
-    prepares an email the visitor sends from their own app. Every rule is
-    checked on the server (topic from the closed list, a message that is not
-    empty and at most CONTACT_MAX characters, a short optional name); the
-    visitor's words leave only percent-encoded inside a mailto: link, never
-    reach the page as markup, are never logged, and a valid submit shows the
-    thank-you state with the response time and the session reference."""
-    import re
-    from urllib.parse import unquote, urlsplit, parse_qs
-    import hero
-    attack = 'Hi <script>alert(1)</script> "q" \'s & a=b?c#d\n</a><img src=x onerror=alert(1)>'
-    url, why = hero.contact_mailto("help@example.test", "Ann <b>", "Recruiting", attack, "ABCD1234")
-    assert why is None and url.startswith("mailto:help@example.test?subject=")
-    query = url.split("?", 1)[1]
-    assert re.fullmatch(r"subject=[A-Za-z0-9_.~%-]+&body=[A-Za-z0-9_.~%-]+", query), \
-        "the visitor's text is not fully percent-encoded"
-    fields = parse_qs(urlsplit(url).query)
-    assert attack in unquote(query.split("&body=")[1]) and "ABCD1234" in fields["subject"][0]
-    assert hero.contact_mailto("a@b.c", "", "Question", "  \n ", "R") == (
-        None, "Write a message first: the box is empty.")
-    long, why = hero.contact_mailto("a@b.c", "", "Question", "x" * (hero.CONTACT_MAX + 1), "R")
-    assert long is None and f"{hero.CONTACT_MAX:,}" in why
-    assert hero.contact_mailto("a@b.c", "", "Free text", "hi", "R")[0] is None, "topic outside the list"
-    assert hero.contact_mailto("a@b.c", "n" * (hero.CONTACT_NAME_MAX + 1), "Question", "hi", "R")[0] is None
-    assert hero.contact_mailto("a@b.c", "", "Question", "x" * hero.CONTACT_MAX, "R")[0], "the limit itself is allowed"
-
-    root = pathlib.Path(__file__).resolve().parent.parent
-    main = (root / "main.py").read_text(encoding="utf-8")
-    block = main[main.index('id="contact"'):main.index("# ---- Closing band")]
-    for leak in ("log_incident", "logging", "open(", "write_text", "_c_msg}", "_c_name}"):
-        assert leak not in block, f"the contact block {leak!r}: the visitor's words must not be kept or printed"
-    assert "max_chars=CONTACT_MAX" in block and "max_chars=CONTACT_NAME_MAX" in block
-
-    at, restore = _offline_app()
-    try:
-        at.button(key="contact_send").click().run()
-        assert [e.value for e in at.error] == ["Write a message first: the box is empty."]
-        at.text_area(key="contact_message").set_value(attack)
-        at.text_input(key="contact_name").set_value("Ann <b>")
-        at.selectbox(key="contact_topic").set_value("Recruiting")
-        at.button(key="contact_send").click().run()
-        assert not at.exception and not at.error
-        card = [m.value for m in at.markdown if "thanks-card" in m.value and "<style" not in m.value]
-        assert card and "Thank you" in card[0] and hero.RESPONSE_WINDOW in card[0]
-        assert at.session_state.session_ref in card[0], "the thank-you state does not show the session reference"
-        assert all("<script>alert" not in m.value and "onerror" not in m.value for m in at.markdown), \
-            "the visitor's words reached the page as markup"
-        links = at.get("link_button")
-        assert len(links) == 1 and links[0].proto.url.startswith("mailto:")
-        assert "<" not in links[0].proto.url and " " not in links[0].proto.url
-        assert any('href="/thanks.html"' in m.value for m in at.markdown), "no link to the page to keep"
-        at.button(key="contact_again").click().run()
-        assert at.text_area(key="contact_message") is not None and not at.get("link_button")
-    finally:
-        restore()
-
-
-def test_the_thank_you_page_is_branded_noindexed_and_says_when_john_replies():
-    """public/thanks.html: copied to the site root by tools/public_files.py
-    like the 404, kept out of search results, in the banner's paper and
-    stone, with the response time, the address and a way back."""
-    import tempfile
-    import hero
-    import tools.public_files as pf
-    root = pathlib.Path(__file__).resolve().parent.parent
-    page = (root / "public" / "thanks.html").read_text(encoding="utf-8")
-    assert '<meta name="robots" content="noindex">' in page
-    assert hero.RESPONSE_WINDOW in page and hero.CONTACT_EMAIL in page
-    assert 'href="/"' in page and "#2E2A25" in page and "#B8955E" in page
-    for _, url, _ in hero.PROFILE_LINKS:
-        assert url in page
-    with tempfile.TemporaryDirectory() as tmp:
-        d = pathlib.Path(tmp)
-        (d / "index.html").write_text("<html><head><title>Streamlit</title></head><body>"
-                                      "<noscript>x</noscript></body></html>", encoding="utf-8")
-        pf.install(d, "https://example.test")
-        assert (d / "thanks.html").read_text(encoding="utf-8") == page
-        assert "thanks" not in (d / "sitemap.xml").read_text(encoding="utf-8"), "a noindex page is in the sitemap"
-
-
 def test_the_schema_parses_and_its_faq_is_the_pages():
     """The served head carries schema.org JSON-LD: the Person (with the three
     profile links as sameAs and the portrait as image), the web app (free,
@@ -7570,7 +7461,7 @@ def test_the_builder_block_shows_the_portrait_and_links_out_safely():
     assert "st.markdown(about_html()" in main and 'profile_marks("f-mark")' in main
     assert main.index("st.markdown(about_html()") > main.index("st.tabs(["), "the builder sits above the tab strip"
     assert 'href="#contact" class="cta-link">' in hero.hero_html() and hero.HERO_CONTACT in hero.boot_skeleton_html()
-    for f in ("main.py", "hero.py", "public/404.html", "public/thanks.html"):
+    for f in ("main.py", "hero.py", "public/404.html"):
         text = (root / f).read_text(encoding="utf-8")
         for tag in re.findall(r"<img\s[^>]*>", text):
             assert re.search(r'\balt="[^"]+"', tag) or re.search(r'alt="\{\w+_ALT\}"', tag), \
@@ -7583,7 +7474,7 @@ def test_johns_story_sits_beside_his_out_of_suit_photo_above_the_contact():
     him out of the suit. A real <img> with alt text, lazy, the AVIF/WebP/JPEG
     set at twice its drawn size, no location data left in the files; the
     section sits between the About block and the questions, so it is near
-    LinkedIn and the contact form; and it promises nothing the engine does
+    LinkedIn and the contact buttons; and it promises nothing the engine does
     not do (no advice, no guarantee)."""
     import re
     from PIL import Image
@@ -7615,7 +7506,7 @@ def test_johns_story_sits_beside_his_out_of_suit_photo_above_the_contact():
     main = (root / "main.py").read_text(encoding="utf-8")
     at = main.index("st.markdown(story_html()")
     assert main.index("st.markdown(about_html()") < at < main.index("st.markdown(faq_html()") \
-        < main.index('id="contact"'), "the story sits after About, before the questions and contact"
+        < main.index("st.markdown(contact_html()"), "the story sits after About, before the questions and contact"
 
 
 def test_the_case_studies_read_the_live_record():
@@ -7784,11 +7675,10 @@ def test_the_page_is_confident_and_says_it_can_be_wrong():
     import tools.public_files as pf
     root = pathlib.Path(__file__).resolve().parent.parent
     main = (root / "main.py").read_text(encoding="utf-8")
-    thanks = re.sub(r"<[^>]+>", " ", (root / "public" / "thanks.html").read_text(encoding="utf-8"))
     orient = main[main.index('<div class="orient-f">'):main.index("# ---- The cockpit")]
     faq = " ".join(a for _, a in hero.FAQS)
     story = " ".join(hero.STORY)
-    words = " ".join([hero.HERO_SUB, hero.ABOUT_BIO, story, faq, thanks, orient, pf.DESCRIPTION]).lower()
+    words = " ".join([hero.HERO_SUB, hero.ABOUT_BIO, story, faq, orient, pf.DESCRIPTION]).lower()
     for promise in ("guarantee", "risk-free", "can't lose", "cannot lose", "will make you",
                     "no risk", "always right", "never wrong"):
         assert promise not in words, f"the page promises an outcome: {promise!r}"
@@ -8237,7 +8127,7 @@ def test_design_work_starts_from_the_rulebook_and_the_five_sources():
     named = set(re.findall(r"`(test_[a-z0-9_]+)`", book))
     assert named and not {t for t in named if f"def {t}(" not in tests}, \
         f"the rulebook names tests that do not exist: {sorted(t for t in named if f'def {t}(' not in tests)}"
-    assert "john4000" not in book, "John's own address belongs only in the contact UI and PRIVACY.md"
+    assert "john4000" not in book, "John's own address is nowhere in the repo now"
     skill = (root / ".claude" / "skills" / "ui-sources" / "SKILL.md").read_text(encoding="utf-8")
     assert "docs/design/DESIGN-RULES.md" in skill, "the ui-sources skill does not point to the rulebook"
 
@@ -8247,19 +8137,17 @@ def test_the_web_interface_guidelines_review_holds():
     found three things the house rules also forbid: the 404, offline and
     thank-you pages switched the focus outline off (a colour change alone), the
     new FAQ rows wore an ink ring instead of the house's text-bronze one, and
-    the contact form's name field gave the browser no autofill hint."""
+    the contact form's name field gave the browser no autofill hint (that
+    check left with the form on 2026-12-04: no field is left to hint)."""
     import re
     root = pathlib.Path(__file__).resolve().parent.parent
-    for page in ("404.html", "offline.html", "thanks.html"):
+    for page in ("404.html", "offline.html"):
         css = (root / "public" / page).read_text(encoding="utf-8")
         assert not re.search(r"focus-visible[^{]*\{[^}]*outline:\s*none", css), f"{page} hides the focus ring"
         assert re.search(r":focus-visible\s*\{\s*outline:\s*2px solid #(6A5030|C6A26B); outline-offset: 3px", css), \
             f"{page} has no house focus ring"
     app = (root / "static" / "app.css").read_text(encoding="utf-8")
     assert ".faq-row > summary:focus-visible { outline: 2px solid #6A5030; outline-offset: 3px; }" in app
-    main = (root / "main.py").read_text(encoding="utf-8")
-    name = main[main.index('st.text_input("Your name (optional)"'):][:200]
-    assert 'autocomplete="name"' in name, "the name field gives the browser no autofill hint"
 
 
 def test_streamlits_static_bundle_goes_out_gzipped_and_compressed_once():
@@ -8488,7 +8376,7 @@ def test_the_pages_craft_holds_kerning_figures_measure_widows_and_touch():
     assert 'viewport-fit=cover' in pf and "env(safe-area-inset-left)" in craft
     # touch: 44px for every control on a touch screen
     coarse = craft[craft.index("@media (pointer: coarse)"):]
-    assert "min-height: 44px; min-width: 44px" in coarse and ".thanks-row a" in coarse
+    assert "min-height: 44px; min-width: 44px" in coarse and ".meliona-footer .f-links a" in coarse
     # optical centre: the hero's words sit above the middle - more space under
     # them than over them in every tier (same totals, so the CTA does not move)
     for pt, pb in re.findall(r"\.hero-section \{[^}]*?--hero-pt: (\d+)px; --hero-pb: (\d+)px", css):
@@ -8593,7 +8481,7 @@ def test_the_page_carries_none_of_the_generated_site_tells():
     main = (root / "main.py").read_text(encoding="utf-8")
     copy = "\n".join((root / f).read_text(encoding="utf-8") for f in
                      ("hero.py", "main.py", "src/narrative.py", "prototypes/war_room.html",
-                      "public/thanks.html", "public/404.html"))
+                      "public/404.html"))
     # square corners: the only round thing is the crest's disc (its skeleton)
     rounded = [r for r in re.findall(r"([^{}]*)\{[^}]*border-radius:\s*([^;}]+)", css)
                if r[1].strip().split()[0] not in ("0", "0px")]
@@ -9098,6 +8986,62 @@ def test_the_steady_name_is_called_the_anchor_never_the_cushion():
     assert not said, f"the map still prints: {said}"
     readme = (root / "README.md").read_text(encoding="utf-8")
     assert "cushion" not in readme.lower()
+
+
+def test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file():
+    """John, 2026-12-04: people reach him through LinkedIn or a GitHub issue,
+    so no email address, no phone number, no mail link and no tap-to-call
+    link may sit in the repo. The only
+    addresses allowed are git identities (the author's and Claude's noreply
+    lines), which are not contact addresses, and @2x image names."""
+    import re
+    import subprocess
+    root = pathlib.Path(__file__).resolve().parent.parent
+    files = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True,
+                           check=True).stdout.decode().split("\0")
+    address = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+    phone = re.compile(r"\b770\D{0,2}265\D?9930\b")
+    identity = re.compile(r"(?:users\.noreply\.github\.com|noreply@anthropic\.com|noreply@github\.com|\.(?:png|jpe?g|webp|avif|gif|svg))$")
+    found = []
+    for name in files:
+        path = root / name
+        if not name or name.startswith(".claude/skills/") or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            found += [f"{name}:{n} {a}" for a in address.findall(line) if not identity.search(a)]
+            if "mail" "to:" in line.lower():
+                found.append(f"{name}:{n} mail link")
+            if "tel" ":+" in line.lower() or phone.search(line):
+                found.append(f"{name}:{n} phone")
+    assert not found, "email and phone contact are gone; found:\n" + "\n".join(found[:25])
+
+
+def test_the_contact_block_is_two_buttons_and_no_form():
+    """Where the contact form was, two plain buttons: LinkedIn and a GitHub
+    issue. No form, no text box, no thank-you state, no mail link, and no
+    visitor text in any link (the session reference is the only extra)."""
+    import hero
+    at, restore = _offline_app()
+    try:
+        assert not at.exception
+        urls = [b.proto.url for b in at.get("link_button")]
+        assert hero.LINKEDIN_URL in urls, "no LinkedIn button"
+        assert any(u.startswith(f"{hero.REPO_URL}/issues/new") for u in urls), "no GitHub issue button"
+        assert not any(u.startswith("mail" "to:") for u in urls)
+        assert not [k for k in ("contact_name", "contact_topic", "contact_message", "contact_send")
+                    if at.get(k) or [w for w in at.main if getattr(w, "key", None) == k]]
+        assert not [m for m in at.markdown if "thanks-card" in m.value and "<style" not in m.value]
+        assert not [m for m in at.markdown if "mail" "to:" in m.value]
+        labels = [b.proto.label for b in at.get("link_button")]
+        assert "Message John on LinkedIn" in labels and "Open an issue on GitHub" in labels
+    finally:
+        restore()
+    assert not hasattr(hero, "contact_mailto") and not hasattr(hero, "CONTACT_EMAIL")
+    assert not (pathlib.Path(__file__).resolve().parent.parent / "public" / "thanks.html").exists()
 
 
 def test_no_test_hides_below_the_script_runner():

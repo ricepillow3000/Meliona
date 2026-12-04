@@ -261,7 +261,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
 - **Text contrast:** 4.5:1 on the ground the text really sits on, measured after any opacity. Captions are drawn at full opacity because Streamlit's 60% opacity dropped them to 2.7:1. Metric labels use bronze text. Panel subtitles went from 2.04:1 to 5.91:1. — `test_text_colours_meet_wcag_aa`, `test_captions_and_small_labels_clear_aa_after_their_opacity`; caption_contrast_check.
 - **The map's words clear AA on its lightest ground,** the selected pairing row `#362C1E`. Tones for words: `--dimtext #A09788`, `--bronzetext #B49563`; the breach label `#D98463`; VaR labels gold at 75%. — 2026-10-20.
 - **One focus ring** for every in-page link: a 2px solid outline, no box-shadow ring, square, at 3:1 or better on its ground. Dark text bronze on beige, light bronze on stone. The page's scroller also gets a ring. — `test_every_button_wears_one_focus_ring_that_clears_3_to_1_on_its_ground`; cta_style_check.
-- **The standalone pages (404, offline, thank-you) wear the same ring**, never `outline: none` with only a colour change; the FAQ rows too (text bronze, 3px offset). The contact form's name field tells the browser it is a name (`autocomplete="name"`). — web-design-guidelines review, 2026-11-17 — `test_the_web_interface_guidelines_review_holds`.
+- **The standalone pages (404, offline) wear the same ring**, never `outline: none` with only a colour change; the FAQ rows too (text bronze, 3px offset). — web-design-guidelines review, 2026-11-17 (the thank-you page and the contact form's name field left on 2026-12-04, with the form).
 - **Status marks on the verdict:** the freshness mark differs in shape as well as pulse — a filled bronze square when live, a hollow grey square when stale.
 - **Meaning is never carried by colour alone:** verdicts, exclusions and data states are also stated in words.
 - **Map accessibility:**
@@ -271,7 +271,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - The glossary opens with `aria-expanded`; Escape closes it.
 - **Structure:** one `<h1>`, headings in order, real table header cells.
 - **Images:** every `<img>` has alt text, width and height; decorative marks are `aria-hidden`; the crest has `role="img"` and a label.
-- **Contact form:** visible labels, errors in words, and the thank-you state announced as a status.
+- **Contact buttons:** real links with visible words and 44px targets on a touch screen (the form's labels and thank-you status left with the form, 2026-12-04).
 - **Links name themselves** ("John Nguyen on LinkedIn"). The hidden glide frame is out of the Tab order.
 - **Every animation respects `prefers-reduced-motion`.** The skeleton and the "Updating" sign still show, held still.
 - **No third-party assets in the browser** (no CDN script, external stylesheet or pixel). — `test_no_third_party_assets_are_loaded`.
@@ -348,7 +348,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - — "a photo of me where my LinkedIn, Handshake and GitHub can be clicked on", 2026-11-05 — `test_the_builder_block_shows_the_portrait_and_links_out_safely`.
 - **Why I built this (the story):**
   - On paper. The out-of-suit photo sits under a 3px charcoal cap, the words in a reading column, one pulled line on a bronze rule (a `<p>`, not a `<blockquote>`), then a signature.
-  - It sits between About and the questions, near LinkedIn and the contact form.
+  - It sits between About and the questions, near LinkedIn and the contact buttons.
   - His dad starts it lightly, then it speaks to everyone with the same problem.
   - No advice and no guarantee, and nothing that contradicts the FAQ.
   - — "a story place where we explain why we wanted to create this", a second photo "when I'm not in my suit", 2026-11-05; the contradiction with the FAQ raised 2026-11-06 — `test_johns_story_sits_beside_his_out_of_suit_photo_above_the_contact`, `test_the_story_and_the_faq_say_the_same_thing`.
@@ -359,22 +359,19 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - — Watermelon UI, John, 2026-11-17 — `test_the_faq_is_five_questions_a_reader_opens`, `test_the_schema_parses_and_its_faq_is_the_pages`.
 - **Contact:**
   - Kicker "Write to John"; the heading is set by role, so there is only one `#contact`.
-  - The form sits beside a small receipt of facts. Fields: an optional name (80 characters), a topic from a closed list, a message of up to 1,000 characters. Errors in words.
-  - With no mail server, it prepares a `mailto:` email in the visitor's own app. The visitor's words are never printed into the page, logged or stored.
-  - The thank-you state is a receipt with one pulse.
-  - "John replies within 2 business days" appears everywhere it is relevant.
-  - Both addresses are listed, each with its job; LinkedIn is the second way to reach him.
-  - — "I'm more active there", 2026-11-05 — `test_the_contact_form_prepares_an_email_and_keeps_nothing`, `test_the_contact_form_writes_to_john_and_linkedin_is_the_second_way`, `test_the_thank_you_page_is_branded_noindexed_and_says_when_john_replies`.
-  - John's Gmail may appear only in the contact UI and PRIVACY.md, never in TERMS, SUPPORT or LAUNCH_CHECKLIST. — PROGRESS "Rules that bite".
+  - Two plain buttons, no form: "Message John on LinkedIn" (primary) and "Open an issue on GitHub". Flat, square, Georgia, the house's link-button look.
+  - No email address and no mail link anywhere on the site or in the repo; the only addresses allowed are git identities. No thank-you page.
+  - "John replies within 2 business days" stays under the heading.
+  - — "remove both email addresses everywhere" and "remove the phone number too", John, 2026-12-04 — `test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file`, `test_the_contact_block_is_two_buttons_and_no_form`, `test_the_contact_block_has_one_contact_heading_and_names_both_ways_in`.
 - **Footer:**
   - The deepest stone plinth under a 3px gold cap, run to the page's bottom edge.
   - An index read like an annual report's contents, not three identical cards (John, 2026-11-10).
   - Links to Privacy, Terms, Accessibility and "Source code on GitHub" in one row and one tone. — `test_the_footer_links_to_the_source_code`.
-  - The support email and phone are clickable (`mailto:` and `tel:`).
+  - Support is an "Open an issue" link (its title carries the session reference only) and a LinkedIn link; no email and no phone (John, 2026-12-04). The two contact buttons take the house focus ring, a 2px solid outline, never Streamlit's faint glow (craft_check `affordance`).
   - The session reference is full size, in light ink.
   - Small light profile marks and the copyright.
   - No dead footer links. — craft_check.
-- **Thank-you page, 404 and offline page:** the banner's paper and stone, a way back, `noindex`. The 404 has no eyebrows and no gradients.
+- **404 and offline page:** the banner's paper and stone, a way back, `noindex`. The 404 has no eyebrows and no gradients.
 
 ## Images, crest, banners and link preview
 
@@ -525,7 +522,7 @@ The same rules again, read from every commit, with the date John gave each one, 
 ### 2. Crest, logo, name and engravings
 
 - **The name is spelled "Meliona" everywhere.** — "Meliona is the correct spelling". 2026-10-28, `b889c6d`
-  - The one exception is the real mailbox `meleona.support@gmail.com`: Gmail cannot rename an address.
+  - The support mailbox is gone (2026-12-04): no address is left to spell.
 - **New crest** (John's logo mandate, built from his two reference sketches with the six red-X'd outer triangles removed):
   - a hexagon cut by an X: two inward-pointing triangles, top and bottom rhombuses, and a keystone rhombus
   - set on a charcoal disc with three rings that fade outward
@@ -602,7 +599,7 @@ The same rules again, read from every commit, with the date John gave each one, 
 - **Remove anything boring, irrelevant or bloated; the Risk Topology map stays whole.** — "act as a new user, remove anything boring, irrelevant or bloated, keep what needs to be kept". 2026-11-12, `7c09e4d`
 - **The map shows once.** Nothing above the tab strip may change the number of top-level elements. John saw the map twice after switching to MAG-7. 2026-10-19, `516d4c1`
 - **Drawers never snap shut on the first change.** 2026-10-15, `4539e63` (recruiter walk; not a quoted John rule)
-- **The page's close, in order:** About the builder, then John's story, then five questions, then the contact form. 2026-11-05, `d23da85` / `240a5d4`
+- **The page's close, in order:** About the builder, then John's story, then five questions, then the contact buttons. 2026-11-05, `d23da85` / `240a5d4`
 
 ### 7. Hero
 
@@ -791,7 +788,7 @@ How it got there (all 2026-11-05):
   - "Computer Information Systems student specializing in AI & Analytics". 2026-11-05, `9283e24`
   - → "in his own voice, deeply passionate about building tools with AI, and still corporate and clean" ("Hello! I am John…"). 2026-11-09, `a9cb3b9`
   - → **final:** the humble additions of 2026-11-13 (`c361912` / `9cfcb05`).
-- **John's story** — "a story place where we explain why we wanted to create this", near LinkedIn and the contact form. 2026-11-05, `240a5d4`
+- **John's story** — "a story place where we explain why we wanted to create this", near LinkedIn and the contact buttons. 2026-11-05, `240a5d4`
   - Mention his dad lightly, then speak to everyone with the same problem.
   - Covers grit and the AI-stock linkage.
 - **The story gives evidence, not a promise, and must agree with the FAQ.** — "we said the risk engine is not financial advice ... but in my story I said I wanted to help people like my dad. Does this contradict?" 2026-11-06, `4e49502`
@@ -799,12 +796,10 @@ How it got there (all 2026-11-05):
 - **The story was boring read aloud; make it shorter and punchier, with more drive.** 2026-11-12, `7c09e4d`
   - Title: "My dad asked one question. I built an engine around it."
 - **Five plain questions** on the page, also served as FAQPage JSON-LD. 2026-11-05, `d23da85`
-- **Contact form:** a custom form for a CTA above the fold, plus a thank-you page. Nothing is sent, logged or stored. 2026-11-05, `d23da85` / `fb0bc63`
-  - Contact mail goes to John's own Gmail — "I'm more active there" — with LinkedIn as a second way. 2026-11-05, `9283e24`
-  - List both addresses, each with its job: "adding both, our official email and Meliona email". 2026-11-05, `25afd50`
+- **Contact:** a custom form for a CTA above the fold, plus a thank-you page (2026-11-05, `d23da85` / `fb0bc63`), mailing John's Gmail and a project mailbox. Replaced on 2026-12-04: two buttons (LinkedIn, a GitHub issue) and no email address anywhere.
 - **Reply time:** "John replies within 2 business days".
   - → Changed to "aims to reply" (`c361912`), then **restored** to "replies" at John's request (2026-11-13, `9cfcb05`).
-- **Clickable email and phone, success messages, no placeholder text.** 2026-11-04, `bb0a0a0`
+- **Clickable phone, success messages, no placeholder text.** 2026-11-04, `bb0a0a0`
   - Support phone as tap-to-call; "Clear this session's data" shows a success message after the reload.
 
 ### 21. Link preview, share banner and LinkedIn cover

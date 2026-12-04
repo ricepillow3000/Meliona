@@ -167,10 +167,11 @@ for (const [label, w, h] of [['desktop', 1440, 900], ['phone', 390, 844]]) {
     }
   }
   // The footer renders at the end of the script run, after the headline.
-  const contact = await page.waitForFunction(
-    () => /meleona\.support@gmail\.com/.test(document.body.textContent), null, { timeout: 120000 })
-    .then(() => true, () => false);
-  ok(contact, `${label}: real support contact shown on the page`);
+  const contact = await page.waitForFunction(() => {
+    const line = document.querySelector('.meliona-footer .f-links');
+    return !!line && line.textContent.trim().startsWith('Support:') && !!line.querySelector('a[href]');
+  }, null, { timeout: 120000 }).then(() => true, () => false);
+  ok(contact, `${label}: the footer's support line links somewhere`);
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(sideways <= 1, `${label}: no sideways scroll (${sideways}px)`);
   if (label === 'desktop') {

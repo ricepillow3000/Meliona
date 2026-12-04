@@ -15,23 +15,23 @@ notices fastest.
 | 3 | Privacy policy | **Built** | `PRIVACY.md`, linked in the page footer. |
 | 4 | Terms / policies | **Built** | `TERMS.md` - educational use, not investment advice, no warranty, acceptable use. Linked in the footer. |
 | 5 | Declare SDKs and what is collected | **Built** | `PRIVACY.md` tables. Verified rather than asserted: the page loads **no** third-party JavaScript, fonts or images; the one server-side third party is Yahoo Finance (Business Insider left with the Security Master, 2026-10-29), and `src/netguard.py` enumerates every host the server may contact. |
-| 6 | SPF / DKIM / DMARC | **N/A today, recipe ready** | The app sends no email and there is no sending domain - support is a Gmail address. `RUNBOOK.md` §7 has the exact records and the `p=none` -> `quarantine` -> `reject` order for the day a custom domain exists. |
+| 6 | SPF / DKIM / DMARC | **N/A today, recipe ready** | The app sends no email and there is no sending domain and no email address on the site. `RUNBOOK.md` §7 has the exact records and the `p=none` -> `quarantine` -> `reject` order for the day a custom domain exists. |
 | 7 | Test sign-up | **N/A - replaced by a beta feedback channel** | There is no sign-up to test. Instead, `MELIONA_CHANNEL=beta` marks a deployment as a beta and shows a one-click **report this session** link with the session reference already in the subject. |
 | 8 | Cap API spend / caps on every API | **Built** | `src/netguard.MAX_REQUESTS_PER_DAY` (5000/day) charged at the one chokepoint every outbound call passes through. Exhaustion degrades to cached data instead of hammering the feed. `ingestion.MAX_UNIVERSE` (25) caps compute per visitor; `CACHE_MAX_FILES` (1500, a warm pass writes ~720)/`CACHE_MAX_MB` (200) cap disk. |
 | 9 | LLM credit balance | **N/A by design** | The engine makes zero LLM calls - project constraint #1 is that no market number may originate from a language model. There is no balance to monitor. If a paid feed is ever added, its key goes behind the same counter as #8. |
 | 10 | Database restore | **N/A - nothing to restore, and the drill is executable** | No database and no user data. The only durable state is git; the cache is derived. `python -m tools.warm_cache --drill` refetches every preset and prints the total, which IS the recovery time for the only regenerable state. `RUNBOOK.md` §0. |
 | 11 | Kill switch | **Built** | `MELIONA_MAINTENANCE=1` on the host serves a maintenance page and stops before any market-data call - no redeploy. `RUNBOOK.md` §1. |
 | 12 | OTA hotfix | **Built (web equivalent)** | No store review in the path: `git revert` + push redeploys, with a force-with-lease rollback documented. `RUNBOOK.md` §2. |
-| 13 | Support email | **Built** | `meleona.support@gmail.com` in the page footer, `SUPPORT.md`, the maintenance page and the privacy panel - all from one constant in `main.py`. Users quote the footer's session reference; §3 of the runbook turns it into a stack trace. |
+| 13 | Support contact | **Built** | The page footer, `SUPPORT.md`, the maintenance page and the privacy panel point to LinkedIn and a GitHub issue (no email address anywhere, John 2026-12-04). Users quote the footer's session reference, which the footer's issue link already puts in the issue title; §3 of the runbook turns it into a stack trace. |
 | 14 | Demo accounts | **N/A** | Nothing to log into. `RUNBOOK.md` §6 is the reviewer script instead. |
 | 15 | Review notes | **Built** | `RUNBOOK.md` §6 - a five-minute path through the product for a reviewer or recruiter. |
 | 16 | Restore purchases | **N/A** | No payments, no in-app purchases, no entitlements. |
 | 17 | Reinstall behaviour | **N/A** | Web app - a "reinstall" is a page refresh. Nothing is installed on the device, and no state is lost. |
 | 18 | Sandbox / test keys | **N/A** | The app holds no API keys at all: Yahoo Finance needs none. Nothing to rotate, sandbox or leak. |
 | 19 | Phased release | **Built (process + flag)** | `RUNBOOK.md` §5 - local -> unlisted preview -> small beta -> public, kill switch one variable away at every stage. `MELIONA_CHANNEL=beta` puts the beta notice and feedback link on the pre-release deploys only. |
-| 20 | Accessibility statement | **Built** | `ACCESSIBILITY.md`, linked in the page footer alongside Privacy and Terms, with a "report a barrier" route to the support mailbox. Seven text colours were measured failing WCAG AA and corrected; the canvas map gained a screen-reader description. Two regression tests keep both true. |
+| 20 | Accessibility statement | **Built** | `ACCESSIBILITY.md`, linked in the page footer alongside Privacy and Terms, with a "report a barrier" route to GitHub issues and LinkedIn. Seven text colours were measured failing WCAG AA and corrected; the canvas map gained a screen-reader description. Two regression tests keep both true. |
 | 21 | Custom 404 page | **Built** | `public/404.html` in the house style with a way back. A single-page app answers every path with the same page, whose relative script paths broke below the root - a mistyped `/a/b` link was a blank white page. A one-line head script sends unknown paths to the 404. Honest limit: the status code stays 200 (Streamlit cannot set it), so the page is `noindex`. Checked by `tools/site_check.mjs`. |
-| 22 | CTA above the fold | **Verified** | `site_check` asserts it at 1440x900 (bottom 587px) and 390x844 (454px). Since 2026-11-05 a second, quiet way in sits beside the button: **Contact John**, gliding to the contact form (#170). |
+| 22 | CTA above the fold | **Verified** | `site_check` asserts it at 1440x900 (bottom 587px) and 390x844 (454px). Since 2026-11-05 a second, quiet way in sits beside the button: **Contact John**, gliding to the contact buttons (#170). |
 | 23 | Meta description | **Built** | One page, one description. `tools/public_files.py` writes it into the served HTML at start, with title and canonical URL - crawlers do not run the JavaScript that sets Streamlit's own title. |
 | 24 | Open Graph image | **Built** | `public/og-image.png` (1200x627) plus og:/twitter: tags, so a LinkedIn post of the link shows the card. Its audit figure is the latest live run's, not a stale one. |
 | 25 | Favicon set | **Built** | Every icon rendered from the crest by `tools/brand_icons.mjs`: vector `favicon.svg`, `favicon.ico` (16/32/48, each drawn at its size), `favicon.png` 96px, `apple-touch-icon.png` 180px, `icon-192/512.png` in `site.webmanifest`. Linked with a hash of their bytes, so a new icon is a new address: browsers had kept the old lion by its fixed address (2026-11-05, `test_the_tab_icon_is_the_crest_at_an_address_no_browser_has_cached`). |
@@ -40,12 +40,12 @@ notices fastest.
 | 28 | Mobile breakpoints | **Verified** | 390px: no sideways scroll, crest and CTA on screen; short-viewport tiers in `main.py`. |
 | 29 | Sticky mobile CTA | **Built 2026-11-04 (#163)** | First decided against (it would cover the headline verdict on a 390px screen); built on 2026-11-04 in a form that cannot: it shows only between the hero and the engine. |
 | 30 | Loads under 2 seconds | **Built** | First paint under 200ms: the hero's boot skeleton, painted from the served HTML before Streamlit's JavaScript (2026-10-19; before that a plain screen, and on a phone ~7 s of blank page). Disclosed rather than hidden: the hero follows in ~2 s on a laptop, ~5.6 s on a 9 Mbps phone, and the live-data headline after that; an "Updating…" sign shows while the page works. |
-| 31 | Form error states | **Built** | Two forms. The ticker box: mistyped or dead symbols, more than 25 symbols, an invalid symbol, a constant-price asset and fewer than two usable symbols each get a specific message, each covered by a test. The contact form (2026-11-05): an empty message, a message over 1,000 characters, a name over 80 characters and a topic outside the list each get their own sentence, checked on the server (`test_the_contact_form_prepares_an_email_and_keeps_nothing`). |
-| 32 | Thank-you pages | **Built 2026-11-05** | The contact form's valid submit replaces the form with a thank-you state in the banner's receipt style: the response time, the session reference, **Open your email app** and a link to `public/thanks.html`, a branded, `noindex` page to keep (#171). Clearing the session still confirms itself in words. |
+| 31 | Form error states | **Built** | One form, the ticker box: mistyped or dead symbols, more than 25 symbols, an invalid symbol, a constant-price asset and fewer than two usable symbols each get a specific message, each covered by a test. The contact form it once had left on 2026-12-04, so its error states left too. |
+| 32 | Thank-you pages | **N/A since 2026-12-04** | The contact form and its thank-you state are gone: the two contact buttons open LinkedIn and a new GitHub issue, so nothing on the page is submitted. Clearing the session still confirms itself in words. |
 | 33 | Privacy pages | **Built** | `PRIVACY.md`, `TERMS.md`, `ACCESSIBILITY.md`, linked from the footer. |
 | 34 | Cookie banner | **Built 2026-11-04 as a notice (#164)** | One cookie (`_streamlit_xsrf`, anti-forgery) and the theme key, both strictly necessary, so no consent is needed; an informational notice says so once. |
 | 35 | Analytics installed | **Built 2026-11-04, first-party and anonymous (#165)** | Still no analytics SDK, cookie or third party. |
-| 36 | Real contact details | **Built** | `meleona.support@gmail.com`; `site_check` fails if the page stops showing it. |
+| 36 | Real contact details | **Built** | LinkedIn (`hero.LINKEDIN_URL`) and GitHub issues (`hero.ISSUES_URL`); `site_check` fails if the page stops showing the issue button. |
 | 37 | Security sweep | **Built** | XSS: `VALID_TICKER` funnel + escapes. CSRF: XSRF on. SSRF: `src/netguard.py` allowlist. Path traversal, exposed `.env`/`.git`/logs/source/secrets, permissive CORS, source maps: `tools/security_probe.py`, run on every live audit (all pass). Dependencies: `pip-audit` clean. Code: `bandit` clean. N/A, no surface: uploads, passwords and resets, sessions/JWT, default credentials, IDOR/BOLA, payments, webhooks. Headers: real HSTS, X-Frame-Options and `frame-ancestors` since 2026-11-04 (`serve.py`, #102); before that this row said Streamlit could not set them, which stopped being true with 1.66. |
 
 ### The 2026-11-02 sweep: performance, legal and security
@@ -87,7 +87,7 @@ built where there is a surface, N/A with the reason where there is none.
 | 67 | Refund policy | **N/A** | Free: nothing is sold, so nothing is refunded (`TERMS.md` "Price"). |
 | 68 | Cookie policy | **Built** | `PRIVACY.md` "Cookies and browser storage", measured in a browser. |
 | 69 | Cookie consent banner | **Notice, not consent (#164)** | Nothing needs consent; see #34. |
-| 70 | Form consents | **N/A** | No form collects personal data: the contact form keeps nothing and sends nothing; it prepares an email the visitor sends from their own app (`PRIVACY.md`, "The contact form"). |
+| 70 | Form consents | **N/A** | No form collects personal data: the site has no contact form, and its two contact buttons are plain links out to LinkedIn and GitHub (`PRIVACY.md`, "Contact"). |
 | 71 | Collect no unnecessary data | **Verified** | Nothing personal is collected (#5). |
 | 72 | Audit third-party SDKs | **Done 2026-11-02** | None in the browser. On the server only `yfinance`, to Yahoo; the allowlist dropped its unused Business Insider entry. |
 | 73 | Dark patterns, hidden fees, fake reviews | **N/A, verified** | No prompts to trick, no fees, no testimonials or ratings. |
@@ -139,7 +139,7 @@ Checked against the running app and its code by a security review on
 | 106 | Backups | **N/A, verified** | Nothing to lose: code in git, the image on GHCR, the cache derived (#10). |
 | 107 | Tenant isolation, lock record access, permission checks | **Verified** | No accounts or records. Each browser session's choices live in its own session state; the shared caches hold only public prices, keyed on validated tickers, with entry caps, and no visitor control clears them (#88). A stranger can still spend the web process's Yahoo budget; the presets are protected from that (own warmer budget, and `test_the_cache_budget_drops_typed_baskets_before_the_presets`). |
 | 108 | Unreviewed AI code | **Built** | `main` takes changes only through a pull request whose CodeQL and Live audit checks pass (ruleset, RUNBOOK §8); `tools.check` (ruff, bandit, the engine tests) runs before every push and as step 0. |
-| 109 | Mass assignment, block field tampering, validate all input, escape user content | **Verified** | No form maps fields onto an object. Every control but the ticker box and the contact form is a closed list or a bounded number that Streamlit re-checks on the server; ticker text passes `VALID_TICKER` before any HTML, URL or path (#86). The contact form's words are checked on the server (topic from its list, length caps) and leave only percent-encoded inside a `mailto:` link - never printed into the page, logged or stored. The only query parameter read, the preset, must name a preset or is ignored. |
+| 109 | Mass assignment, block field tampering, validate all input, escape user content | **Verified** | No form maps fields onto an object. Every control but the ticker box is a closed list or a bounded number that Streamlit re-checks on the server; ticker text passes `VALID_TICKER` before any HTML, URL or path (#86). The contact block has no input at all: two buttons that are plain links, and the only text in them is the session reference. The only query parameter read, the preset, must name a preset or is ignored. |
 | 110 | Trim API responses; oversized messages | **Built 2026-11-04** | No API. Error text is replaced by `safe_err()` (#90). The websocket's message cap fell from 200 MB to 16 MB; the largest page message is the Risk Topology page, about 0.1 MB with the full 25 names (measured 2026-11-04), so the cap leaves over a hundred times that. |
 | 111 | Command injection, insecure deserialization | **Verified** | No shell, `eval` or `exec` on the production path; no pickle or YAML. The app reads back only the parquet and JSON files it wrote, named by a hash of validated tickers. |
 | 112 | Hide API keys, purge git secrets, unencrypted sensitive data | **Verified 2026-11-04** | No keys and no sensitive data exist. All 196 commits rescanned, plus `detect-secrets` on the tree: nothing (#94). |
@@ -186,7 +186,7 @@ has a regression test in `tests/test_engine.py`, so the tell cannot come back.
 | 140 | A set API limit; caching repeated requests | **Built** | 5,000 Yahoo requests a day per process (#8); every fetch cached in memory and on disk (#39). |
 | 141 | Error handling; failed requests; API timeouts | **Built** | `safe_err()` (#90); a feed-down message for presets (#126); dropped names retried once, then named (ME-14); a 30 s timeout on every outbound call (#48); the budget degrades to cached data (#8). |
 | 142 | Loading states, empty states, "empathy" states | **Built** | #30, #121, #124; messages say what happened and what to do next in plain words (#126). |
-| 143 | Prevent duplicate submissions and payments | **Verified / N/A** | No form posts and no payments; the only action button gives the same result twice (#123); pressing **Prepare my email** twice prepares the same email, and nothing is sent until the visitor sends it. |
+| 143 | Prevent duplicate submissions and payments | **Verified / N/A** | No form posts and no payments; the only action button gives the same result twice (#123); the two contact buttons are plain links, so pressing one twice opens the same page twice. |
 | 144 | Optimize database queries, add indexes, paginate large results | **N/A** | No database (#44, #53); long tables use Streamlit's virtualized grid (#41, #58). |
 | 145 | Compress files; limit upload sizes | **Built** | AVIF images and a compressed websocket (#38, #45); uploads capped at 1 MB with no uploader (#114); messages capped at 16 MB (#110). |
 | 146 | Uptime monitoring | **Built 2026-11-04** | The `Uptime` workflow checks the live site every 15 minutes - health check (three tries), the page, its HSTS header and its build stamp - and a failed run emails the owner. Under it: the daily Live audit and Railway's restart-on-crash (#97) (`test_the_live_site_is_watched_every_fifteen_minutes`). |
@@ -211,7 +211,7 @@ has a regression test in `tests/test_engine.py`, so the tell cannot come back.
 |---|---|---|---|
 | 156 | No horizontal scrolling; no mobile overflow; test on mobile devices | **Verified** | `tools/device_check.mjs` on 13 devices every push (#64, #118). |
 | 157 | Meta description, page title, favicon, compressed images | **Built** | #23, #25, #38. |
-| 158 | Clickable email; clickable phone | **Built 2026-11-04** | The support email is a `mailto:` link; John's support phone (770-265-9930) is a `tel:+17702659930` link beside it in the footer, on the maintenance page and in `SUPPORT.md`. `MELIONA_SUPPORT_PHONE` changes it on the host, and `off` hides it, without a redeploy. |
+| 158 | Clickable phone | **N/A since 2026-12-04** | John took the phone number off the site with the email addresses: people reach him on LinkedIn or in a GitHub issue, both clickable. |
 | 159 | Fix broken links; remove placeholder text | **Built 2026-11-04** | `test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left`: every in-page link lands on an id, every link to the repository's files names a file that exists, and no lorem ipsum, TODO, TBD or "coming soon" reaches a page. |
 | 160 | Mobile menu | **Built (fitting form)** | One page, no separate sections to switch between: the phone's "menu" is the tab strip, which scrolls sideways with a labelled button, the jump buttons in the hero and the skip link. A hamburger menu would hide the page's only navigation behind a tap. |
 | 161 | A mobile-optimized empty state; error and success messages | **Built** | An emptied basket says what to do (#124); errors explain (#126); "Clear this session's data" now confirms itself after the reload - its message used to be wiped by the reload before anyone saw it (`test_clearing_the_session_says_so_after_the_reload`). |
@@ -226,32 +226,32 @@ has a regression test in `tests/test_engine.py`, so the tell cannot come back.
 | 165 | Analytics | **Built 2026-11-04, first-party** | `src/observability.UsageCounter`: browser sessions started today and how often each preset is picked - a closed list, never a typed ticker - held in memory and written as one aggregate line to the host's log each hour, at midnight UTC and at shutdown. No SDK, no cookie, no identifier, no address; `PRIVACY.md` "Analytics" says exactly this (`test_usage_counts_are_anonymous_hourly_and_reset_at_midnight`). RUNBOOK §3 says where to read it. |
 | 166 | Thank-you page | **Built 2026-11-05** | See #32 and #171. |
 | 167 | A GitHub repository users can freely see | **Built** | The repository is public; the footer now links "Source code on GitHub" beside Privacy, Terms and Accessibility (`test_the_footer_links_to_the_source_code`). |
-| 168 | Real contact details | **Built** | Email and phone, both clickable (#158). A postal address is not published: this is a free student project run by one person, with no business address, and a home address on a public page is a safety risk. |
+| 168 | Real contact details | **Built** | LinkedIn and a GitHub issue, both clickable (#158). A postal address is not published: this is a free student project run by one person, with no business address, and a home address on a public page is a safety risk. |
 | 169 | Custom 404, CTA above the fold, meta title and description, Open Graph image, favicon set, robots.txt, sitemap.xml, alt text, mobile breakpoints, loading states, form error states, privacy and terms pages | **Built and checked on every push** | #21-#31, #33, #65-#66. One page, so one title and one description. The CTA-above-the-fold check now also runs with the cookie notice showing. |
 
 ### 2026-11-05: the last list (ME-28 part 4)
 
-John's final request: a custom form for a CTA above the fold, a thank-you page,
+John's final request: a CTA above the fold (a custom form then, two contact buttons now), a thank-you page (gone with the form),
 case studies, five FAQs, response-time prompts, robots text, page titles, meta
 descriptions, share images, map and directions, reviews, alt text, schema, the
 privacy policy, image editing, and a photo with clickable profile links.
 
 | # | Asked for | Status | Where it lives / why not |
 |---|---|---|---|
-| 170 | A custom form for a CTA above the fold | **Built** | **Contact John** sits beside the hero's button on the first screen and glides to the contact form (`#contact`, flown by `deep_scan` and `glide_load_check`). The form: name (optional), topic (Question, Feedback, Recruiting, Report a problem), message up to 1,000 characters. There is no mail server and no database, so the honest analogue prepares the email in the visitor's own app (`hero.contact_mailto`, `test_the_contact_form_prepares_an_email_and_keeps_nothing`). |
-| 171 | Thank-you page | **Built** | The in-page thank-you state (#32) and `public/thanks.html`: banner style, `noindex`, kept out of the sitemap, the response time and the way back (`test_the_thank_you_page_is_branded_noindexed_and_says_when_john_replies`). |
+| 170 | A custom form for a CTA above the fold | **Built, now two buttons** | **Contact John** sits beside the hero's button on the first screen and glides to the contact block (`#contact`, flown by `deep_scan` and `glide_load_check`). The form is gone (2026-12-04): **Message John on LinkedIn** and **Open an issue on GitHub** take its place (`test_the_contact_block_is_two_buttons_and_no_form`). |
+| 171 | Thank-you page | **N/A since 2026-12-04** | `public/thanks.html` and the thank-you state left with the form (#32). |
 | 172 | Case studies | **Built** | Crisis Conviction tab: COVID-19 (2020), the 2022 bear market and the 2008 crisis, one ruled row each - the fall, the trading days back to the old peak and the date, and a bottom-day buyer's return a year later - every figure read from the live crisis table (`test_the_case_studies_read_the_live_record`). |
-| 173 | Five FAQs | **Built** | `hero.FAQS`, rendered as ruled rows above the contact form and served as FAQPage JSON-LD from the same tuple; each answer held to `PRIVACY.md` and the code (`test_the_schema_parses_and_its_faq_is_the_pages`). |
-| 174 | Response-time prompts | **Built** | "John replies within 2 business days" (`hero.RESPONSE_TIME`): under the contact heading, beside the form, in the thank-you state, on `thanks.html` and at the top of `SUPPORT.md` (checked by the contact and thank-you tests). |
-| 175 | Robots text | **Verified** | #26: `robots.txt` allows all and names the sitemap; the sitemap lists the one page (not the `noindex` thank-you page). |
-| 176 | Page titles | **Verified** | One page, one title, "Meliona · Portfolio Risk Engine", the same in the served head and `st.set_page_config`; the 404 and the thank-you page carry their own. |
-| 177 | Meta descriptions | **Fixed** | The description named "factor exposures", which left the page on 2026-10-29; it now says what the page does (157 characters). `thanks.html` has its own. |
+| 173 | Five FAQs | **Built** | `hero.FAQS`, rendered as ruled rows above the contact buttons and served as FAQPage JSON-LD from the same tuple; each answer held to `PRIVACY.md` and the code (`test_the_schema_parses_and_its_faq_is_the_pages`). |
+| 174 | Response-time prompts | **Built** | "John replies within 2 business days" (`hero.RESPONSE_TIME`): under the contact heading and at the top of `SUPPORT.md`. |
+| 175 | Robots text | **Verified** | #26: `robots.txt` allows all and names the sitemap; the sitemap lists the one page (there is no thank-you page any more). |
+| 176 | Page titles | **Verified** | One page, one title, "Meliona · Portfolio Risk Engine", the same in the served head and `st.set_page_config`; the 404 page carries its own. |
+| 177 | Meta descriptions | **Fixed** | The description named "factor exposures", which left the page on 2026-10-29; it now says what the page does (157 characters). |
 | 178 | Share images | **Verified** | `public/og-image.png` (1200x627) is the current banner (`tools/og_image.html`), and `og:image:alt` reads its words. |
 | 179 | Map and directions | **N/A** | There is no office or public address to direct anyone to: a free student project run by one person, and a home address on a public page is a safety risk (decided 2026-11-04, #168). |
 | 180 | Reviews | **N/A** | No testimonials or ratings, and none will be invented (#73, #154: fake reviews are on the legal list). The analogue is evidence anyone can check: the public source code and the Live audit's checks on real data. |
 | 181 | Alt text on images | **Verified** | #27. |
 | 182 | Schema | **Built** | JSON-LD in the served head (`tools/public_files.schema_json`): the Person (portrait, the three profiles as `sameAs`), the WebApplication (free, FinanceApplication, its source as SoftwareSourceCode) and the FAQPage. Every `<` escaped, so it cannot close its `<script>` (`test_the_schema_parses_and_its_faq_is_the_pages`). |
-| 183 | Privacy policy | **Updated** | `PRIVACY.md`: "The contact form" (stores nothing, prepares an email) and "The portrait and the profile links" (nothing loaded from LinkedIn, GitHub or Handshake until clicked; no embeds or trackers). |
+| 183 | Privacy policy | **Updated** | `PRIVACY.md`: "Contact" (no form, no address; two links out) and "The portrait and the profile links" (nothing loaded from LinkedIn, GitHub or Handshake until clicked; no embeds or trackers). |
 | 184 | Image editing | **Built** | `tools/portrait.py`: a 4:5 head-and-shoulders crop and one global warm grade, nothing local - the face is not retouched; AVIF, WebP and JPEG at 480x600, each under 30 KB. |
 | 185 | Photo, person | **Built** | About the builder: John's portrait on a stone block, a line of facts he gave, and three clickable marks - LinkedIn, GitHub, Handshake - each opening in a new tab with `noopener noreferrer me`, named for screen readers and 44px square; the same links in the footer (`test_the_builder_block_shows_the_portrait_and_links_out_safely`). |
 | 186 | Activity, work | **Built (fitting form)** | The work is Meliona itself, stated in the schema as a WebApplication by the Person, with its source code; the activity is the public commit history and the GitHub profile linked from About. No activity feed is embedded: it would make every visitor's browser contact GitHub (`PRIVACY.md`). |
@@ -268,14 +268,11 @@ privacy policy, image editing, and a photo with clickable profile links.
 - [ ] `python -m tests.batch_audit` green (live-data math audit).
 - [ ] Kill switch tested on the host: set `MELIONA_MAINTENANCE=1`, load the
       page, unset it, load again.
-- [ ] Footer shows the support address, Privacy, Terms and a session reference.
+- [ ] Footer shows the issue and LinkedIn links, Privacy, Terms and a session reference.
 - [ ] Trigger one deliberate error in the preview deploy and confirm the
       reference in the footer finds it in `logs/meliona.log`.
 - [ ] Budget counter sane after a browsing session (`budget_status()`).
-- [x] **Create `meleona.support@gmail.com`** - done 2026-08-26.
-- [x] **Turn on forwarding to the personal inbox** - done 2026-08-26.
-- [x] Test mail sent to the project address and confirmed arriving in both
-      mailboxes (2026-08-26).
+- [x] No support mailbox: the site publishes no email address (2026-12-04). People reach John on LinkedIn or in a GitHub issue.
 - [ ] Set `MELIONA_CHANNEL=beta` on the beta deploy, and unset it for public.
 - [x] Warm cache: automatic. The Procfile runs `python -m tools.warm_cache --every 5`
       beside the app, so no preset expires before a visitor picks it - every pull

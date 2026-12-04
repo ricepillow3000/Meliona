@@ -66,7 +66,7 @@ sit outside the app, in accounts John holds:
 | Power | Where | Who can use it |
 |---|---|---|
 | Change what is deployed | GitHub push to `main` (Railway deploys `main`) | Anyone with write access to the repo: keep it to John, with 2FA. `main` takes changes only through a PR whose CodeQL and Live audit checks pass (RUNBOOK §8) |
-| Kill switch, beta channel, support address | Railway environment variables (`MELIONA_MAINTENANCE`, `MELIONA_CHANNEL`, `MELIONA_SUPPORT_EMAIL`, `MELIONA_SITE_URL`) | John's Railway login |
+| Kill switch, beta channel | Railway environment variables (`MELIONA_MAINTENANCE`, `MELIONA_CHANNEL`, `MELIONA_SITE_URL`) | John's Railway login |
 | Warm or clear caches | A shell on the Railway service (`python -m tools.warm_cache`), or a restart | John's Railway login |
 
 So "only my laptop and desktop are admin" is enforced by **account security**, not by the app: GitHub and Railway

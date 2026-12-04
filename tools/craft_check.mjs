@@ -195,7 +195,7 @@ const type = await p.evaluate(() => {
     return { t: e.textContent.trim(), lines: tops.size };
   });
   // links in prose and the pointer on buttons
-  out.links = [...main.querySelectorAll('p a, .story-p a, .faq-a a, .about-bio a, .contact-sub a, .contact-note a')].filter(vis)
+  out.links = [...main.querySelectorAll('p a, .story-p a, .faq-a a, .about-bio a, .contact-sub a')].filter(vis)
     .map(a => ({ t: a.textContent.trim().slice(0, 30), u: /underline/.test(getComputedStyle(a).textDecorationLine) }));
   out.buttons = [...main.querySelectorAll('button, [role="tab"], summary, .cta-btn, .cta-link, a[href]')].filter(vis)
     .map(e => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30), c: getComputedStyle(e).cursor }))
@@ -236,19 +236,22 @@ ok(type.oklch >= 3, 'oklch: hover, focus and selection tints are mixed in OKLCH'
 ok(/viewport-fit=cover/.test(type.viewport), 'safe area: the viewport covers the notch', type.viewport);
 
 // focus ring
-await p.evaluate(() => document.querySelector('[data-testid="stMain"]').focus());
-const ring = await p.evaluate(async () => {
-  const btn = [...document.querySelectorAll('[data-testid="stMain"] button')].find(b => b.getBoundingClientRect().width > 40);
-  if (!btn) return null;
-  btn.scrollIntoView({ block: 'center' });
-  return true;
+const ring = await p.evaluate(() => {
+  const el = [...document.querySelectorAll('[data-testid="stMain"] button, .stLinkButton>a')]
+    .find(b => b.getBoundingClientRect().width > 40);
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center' });
+  el.focus();
+  return el.innerText.trim().slice(0, 40);
 });
 let ringOk = false;
-for (let i = 0; i < 40 && ring; i++) {
+if (ring) {
+  await p.keyboard.press('Shift+Tab');
   await p.keyboard.press('Tab');
-  const r = await p.evaluate(() => { const a = document.activeElement; if (!a || a === document.body) return null;
-    const cs = getComputedStyle(a); return { tag: a.tagName, w: parseFloat(cs.outlineWidth), s: cs.outlineStyle, sh: cs.boxShadow }; });
-  if (r && r.tag === 'BUTTON') { ringOk = (r.s !== 'none' && r.w >= 2) || /rgb/.test(r.sh); console.log(`      focus on a button: outline ${r.s} ${r.w}px`); break; }
+  const r = await p.evaluate(() => { const cs = getComputedStyle(document.activeElement);
+    return { w: parseFloat(cs.outlineWidth), s: cs.outlineStyle, txt: document.activeElement.innerText.trim().slice(0, 40) }; });
+  ringOk = r.txt === ring && r.s === 'solid' && r.w >= 2;
+  console.log(`      focus on "${r.txt}": outline ${r.s} ${r.w}px`);
 }
 ok(ringOk, 'affordance: a keyboard focus draws a visible ring');
 
@@ -377,7 +380,7 @@ ok(optim && optim.minStale >= 0.5, 'optimistic: the old numbers stay readable wh
 const bloat = await p.evaluate(() => {
   const main = document.querySelector('[data-testid="stMain"]'), out = [];
   main.querySelectorAll('[data-testid="stCaptionContainer"], li, [data-testid="stMarkdownContainer"] > p').forEach(e => {
-    if (e.closest('.story-section, .faq-section, .about-band, .book-text, .book-lede, .contact-note, .contact-sub')) return;
+    if (e.closest('.story-section, .faq-section, .about-band, .book-text, .book-lede, .contact-sub')) return;
     if (e.parentElement && e.parentElement.closest('li, [data-testid="stCaptionContainer"]')) return;
     const n = (e.textContent || '').trim().split(/\s+/).filter(Boolean).length;
     if (n > 45) out.push(`${n}w: ${(e.textContent || '').trim().slice(0, 60)}`);
@@ -396,7 +399,7 @@ const touch = await q.evaluate(() => {
   const small = [];
   main.querySelectorAll('button, [role="tab"], [role="button"], summary, a[href], input[type="checkbox"], input[type="radio"], [role="combobox"], [role="slider"], [data-testid="stTooltipHoverTarget"]').forEach(e => {
     const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') return;
-    if (e.closest('p, li, .story-p, .faq-a, .about-bio, .contact-sub, .contact-note, .caption, [data-testid="stCaptionContainer"]') && e.tagName === 'A') return;  // a link inside a sentence (WCAG 2.5.8 exception)
+    if (e.closest('p, li, .story-p, .faq-a, .about-bio, .contact-sub, .caption, [data-testid="stCaptionContainer"]') && e.tagName === 'A') return;
     // the control's own box, or the label/hit area that answers for it
     const hit = e.closest('label') || e;
     const h = hit.getBoundingClientRect();

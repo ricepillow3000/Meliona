@@ -18,7 +18,6 @@ Kept on one line per element - st.markdown truncates raw HTML at a blank line
 """
 
 import html as _html
-import re
 from urllib.parse import quote
 
 from src.ingestion import MAX_UNIVERSE
@@ -122,17 +121,12 @@ PERSON_ROLE = "Computer Information Systems student specializing in AI & Analyti
 ABOUT_BIO = ("I am a Computer Information Systems student specializing in AI & Analytics. "
              "I love building tools with AI. Anyone can check every number. Tell me "
              "what I got wrong.")
-# Where the contact form's email goes (John, 2026-11-05: his personal inbox,
-# "I'm more active there"), with LinkedIn as the second way to reach him.
-# main.py reads it through host_setting("CONTACT_EMAIL", ...) so a deployment
-# can change it without a code change. Support mail (the session reference,
-# the kill switch page) stays on the project mailbox, SUPPORT_EMAIL.
-CONTACT_EMAIL = "john4000.nguyen@gmail.com"
 LINKEDIN_URL = "https://www.linkedin.com/in/johnnguyen3000/"
 PORTRAIT = "john-nguyen"              # static/john-nguyen.{avif,webp,jpg}, 480x600
 PORTRAIT_ALT = "John Nguyen, the builder of Meliona, in a navy blazer"
 REPO_URL = "https://github.com/ricepillow3000/Meliona"
 PRIVACY_URL = f"{REPO_URL}/blob/main/PRIVACY.md"
+ISSUES_URL = f"{REPO_URL}/issues"
 # Monochrome marks on a 24-unit grid, drawn in currentColor so they take the
 # ink or the gold of the ground they sit on - never a brand colour. GitHub's
 # mark and Handshake's are Simple Icons' paths (CC0, simple-icons 16.36.0);
@@ -285,7 +279,7 @@ FAQS = (
      "a year ends in a gain. Scores rank your names against each other."),
     ("Does the site store my data?",
      "No. No account, no tracking. Your choices are gone when you close the tab. "
-     "The contact form stores nothing. The server keeps only public prices and anonymous logs."),
+     "The server keeps only public prices and anonymous logs."),
 )
 
 
@@ -301,39 +295,26 @@ def faq_html() -> str:
             f'<div class="faq-list">{rows}</div></div>')
 
 
-# ---- Contact: the form's rules and the email it prepares --------------------
-# There is no mail server and no database (CLAUDE.md, "Launch operations"), so
-# the form sends nothing: it checks the words, then prepares an email the
-# visitor sends from their own app. The visitor's text only ever leaves as
-# percent-encoded mailto: parameters (quote(..., safe="") leaves A-Z, a-z,
-# 0-9 and _.-~% - nothing an HTML attribute or a URL can be broken out of
-# with); it is never printed into the page, never logged and never written
-# to disk (test_the_contact_form_prepares_an_email_and_keeps_nothing).
-CONTACT_TOPICS = ("Question", "Feedback", "Recruiting", "Report a problem")
-CONTACT_MAX = 1000                      # characters; a mailto: link stays under 2,000 bytes for plain text
-CONTACT_NAME_MAX = 80
 RESPONSE_WINDOW = "within 2 business days"
 RESPONSE_TIME = f"John replies {RESPONSE_WINDOW}."
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+LINKEDIN_BUTTON = "Message John on LinkedIn"
+ISSUE_BUTTON = "Open an issue on GitHub"
 
 
-def contact_mailto(to: str, name: str, topic: str, message: str, ref: str):
-    """(mailto URL, None) for a valid message, or (None, what to fix).
+def issue_url(ref: str = "") -> str:
+    """GitHub's new-issue page; with a session reference the title starts
+    "Session <ref>". The reference is the only text put in the link."""
+    return f"{ISSUES_URL}/new" + (f"?title={quote(f'Session {ref}', safe='')}" if ref else "")
 
-    Every rule is checked here, on the server, whatever the browser allowed:
-    the topic is one of CONTACT_TOPICS, the message is not empty and at most
-    CONTACT_MAX characters, the optional name at most CONTACT_NAME_MAX."""
-    message = _CONTROL.sub("", message or "").strip()
-    name = _CONTROL.sub("", name or "").strip()
-    if topic not in CONTACT_TOPICS:
-        return None, "Pick a topic from the list."
-    if not message:
-        return None, "Write a message first: the box is empty."
-    if len(message) > CONTACT_MAX:
-        return None, (f"That message is {len(message):,} characters; the limit is "
-                      f"{CONTACT_MAX:,}. Shorten it and press the button again.")
-    if len(name) > CONTACT_NAME_MAX:
-        return None, f"Keep the name to {CONTACT_NAME_MAX} characters or fewer."
-    subject = f"Meliona: {topic} (session {ref})"
-    body = message + "\n\n" + (f"From: {name}\n" if name else "") + f"Session reference: {ref}\n"
-    return f"mailto:{to}?subject={quote(subject, safe='')}&body={quote(body, safe='')}", None
+
+def contact_html() -> str:
+    """The heading over the two contact buttons. A heading by role, not an
+    <h2>: Streamlit gives every markdown heading an id from its text, and
+    "contact" would be this section's own id a second time."""
+    return ('<div class="contact-head" id="contact"><div class="kicker">Write to John</div>'
+            '<div class="showcase-title" role="heading" aria-level="2">'
+            'A question, a role, or a number that looks wrong</div><div class="ar-rule"></div>'
+            f'<p class="contact-sub">{RESPONSE_TIME} Message him on LinkedIn, or open an issue '
+            'on GitHub that anyone can read.</p></div>')
+
+

@@ -1,6 +1,6 @@
 # Accessibility
 
-_Last reviewed 2026-11-05 · contact meleona.support@gmail.com_
+_Last reviewed 2026-12-04 · contact: [GitHub issues](https://github.com/ricepillow3000/Meliona/issues) or [LinkedIn](https://www.linkedin.com/in/johnnguyen3000/)_
 
 Meliona aims to meet **WCAG 2.2 level AA**. This page says what has been done,
 what is measured, and — the part most statements leave out — **where it still
@@ -76,9 +76,8 @@ falls short**, so nobody has to discover a gap the hard way.
   loads; the crest is labelled; decorative marks are hidden from screen
   readers. The LinkedIn, GitHub and Handshake links each name themselves
   ("John Nguyen on LinkedIn"), take the focus ring and are 44px targets. The
-  contact form's fields carry visible labels, its errors are stated in words
-  ("Write a message first: the box is empty."), and the thank-you state is
-  announced as a status.
+  two contact buttons ("Message John on LinkedIn", "Open an issue on GitHub")
+  are real links with visible words and 44px targets.
 - **Meaning is never carried by colour alone.** Risk verdicts, exclusions and
   data-quality states are always stated in words as well.
 
@@ -104,10 +103,10 @@ would be an overclaim, and this project's whole premise is not overclaiming.
 
 ## Reporting a barrier
 
-Email **meleona.support@gmail.com** with the session reference from the page
-footer and what you were trying to do. Barriers that block someone from using
+[Open an issue](https://github.com/ricepillow3000/Meliona/issues/new) on GitHub, or [message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/),
+with the session reference from the page footer and what you were trying to do. Barriers that block someone from using
 the engine are treated as defects, not feature requests, and fixed ahead of
-other work. If a fix is slow, you will get the underlying numbers by email in a
+other work. If a fix is slow, you will get the underlying numbers in a
 format that works for you.
 
 ## How this was assessed
