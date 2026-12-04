@@ -25,10 +25,8 @@ from src.ingestion import MAX_UNIVERSE
 from src.scenarios import HISTORICAL_REGIMES
 
 HERO_TITLE_LINES = ("Meliona", "Portfolio Risk Engine")
-HERO_SUB = ("How much could a portfolio lose in a bad year, and what did real "
-            "crashes do to it? Worked out from live end-of-day prices. Every stock "
-            "falls sometimes. What sets a name apart is how it gets back up: we "
-            "call that grit.")
+HERO_SUB = ("How much could a portfolio lose in a bad year? What did real crashes "
+            "do to it? Every stock falls. The best ones get back up. We call that grit.")
 HERO_CTA = "Start with the Grit Zone"
 # The second way in from the first screen (ME-28 part 4, John 2026-11-05: a
 # contact CTA above the fold): a quiet link beside the button, gliding to the
@@ -121,12 +119,9 @@ PERSON_NAME = "John Nguyen"
 PERSON_ROLE = "Computer Information Systems student specializing in AI & Analytics"
 # John, 2026-11-09: in his own voice, deeply passionate about building tools
 # with AI, and still corporate and clean.
-ABOUT_BIO = ("Hello! I am John, a Computer Information Systems student specializing "
-             "in AI & Analytics. Building tools with AI is the work I go deepest on: "
-             "I pick one problem and stay with it until every detail holds, and I learn "
-             "from whatever breaks on the way. I built Meliona that way, from the price feed "
-             "to the risk engine to this page. Its code is public, so anyone can check every "
-             "number and tell me what I got wrong.")
+ABOUT_BIO = ("I am a Computer Information Systems student specializing in AI & Analytics. "
+             "I love building tools with AI. Meliona's code is public, so you can check "
+             "every number.")
 # Where the contact form's email goes (John, 2026-11-05: his personal inbox,
 # "I'm more active there"), with LinkedIn as the second way to reach him.
 # main.py reads it through host_setting("CONTACT_EMAIL", ...) so a deployment
@@ -226,25 +221,27 @@ STORY_QUOTE = "Not the best every year. The one that keeps getting back up."
 # ambitious, same facts (test_the_story_and_the_answers_read_aloud_in_one_breath).
 STORY = (
     "My dad loves talking stocks. One question kept coming back: which stock can I "
-    "actually rely on, and hold for years? He never got a good answer. Turns out, "
-    "a lot of people ask the same thing.",
-    "Nobody can promise that answer. But the past can be measured. When a stock falls, "
-    "does it win the ground back? Does it do it again in the next crash, and the one "
-    "after that? I call that grit. The Grit Zone scores it for each name, straight from "
-    "its own price history.",
+    "actually rely on, and hold for years? He never got a good answer.",
+    "A lot of people ask the same thing. Nobody can promise the answer. But the past "
+    "can be measured.",
+    "When a stock falls, does it win the ground back? Does it do it again in the next "
+    "crash? I call that grit.",
+    "The Grit Zone scores it for each name, straight from its own price history.",
     "Grit was only half the plan. Investors also want a piece of what is growing "
-    "fastest, like today's AI stocks. So Meliona pairs them up. Each high-flyer gets a "
-    "gritty anchor: a name that moves less with the market and falls less on its worst "
-    "days. Every name is sized to carry about the same share of the risk. If a flyer "
-    "stops flying, the next-strongest name is ranked in to take its place, with an "
-    "anchor of its own. Then the whole portfolio faces real crashes and "
-    f"{N_PATHS:,} simulated years.",
-    "I am a student, and I hold this to a trading desk's bar. The prices are live, the "
-    "code is public, and the numbers are checked a second way on every change. It will still get some "
-    "things wrong. When it does, I want to hear it, so I can fix it and learn. Meliona "
-    "does not tell anyone what to buy, and it cannot say how a stock will do. It is "
-    "built for people like my dad. Ask which stock you can rely on, and you get "
-    "evidence to weigh it yourself.",
+    "fastest, like today's AI stocks. So Meliona pairs them up.",
+    "Each high-flyer gets a gritty anchor: a name that moves less with the market "
+    "and falls less on its worst days.",
+    "If a flyer stops flying, the next-strongest name is ranked in to take its place, "
+    "with an anchor of its own.",
+    "Every name carries about the same share of the risk. Then the whole portfolio "
+    f"faces real crashes and {N_PATHS:,} simulated years.",
+    "I hold this to a trading desk's bar. The prices are live, the code is public, "
+    "and the numbers are checked a second way on every change.",
+    "It will still get some things wrong. When it does, I want to hear it, so I can "
+    "fix it and learn.",
+    "Meliona does not tell anyone what to buy, and it cannot say how a stock will do. "
+    "It is built for people like my dad.",
+    "Ask which stock you can rely on, and you get evidence to weigh it yourself.",
 )
 
 
@@ -277,32 +274,20 @@ def story_html() -> str:
 # the code: PRIVACY.md for storage, CLAUDE.md constraint #1 for the numbers.
 FAQS = (
     ("What does Meliona tell me?",
-     "Three things about any portfolio you pick. How much it could lose in a bad year. "
-     "What real crashes did to it. Which of its names got back up after a fall. "
-     "The big number is the average loss in the worst 5 of every 100 simulated years."),
+     "It shows how much a portfolio could lose in a bad year. It shows what real "
+     "crashes did to it, and which names got back up."),
     ("Where do the numbers come from?",
-     "Live end-of-day prices from Yahoo Finance, run through the engine's own public code. "
-     "No market figure is typed in by hand or written by an AI model. The few fixed "
-     "settings, like the crisis dates, are printed on the page. The drawer at the end of "
-     "the analysis shows the source and when each price was pulled. Spot a mistake? "
-     "Tell John below, so he can fix it."),
+     "Live end-of-day prices from Yahoo Finance, run through the engine's public code. "
+     "No number is typed by hand or written by an AI model. Spot a mistake? Tell John below."),
     ("Is this investment advice?",
-     "No. Meliona is a student project built for learning. It shows what happened and "
-     "simulates years that could happen. It does not tell anyone what to buy or sell, "
-     "and nothing on it is a forecast. Like any model, it simplifies real markets, so "
-     "its numbers can be wrong."),
+     "No. It is a student project for learning. It does not tell anyone what to buy "
+     "or sell, and nothing here is a forecast. Any model can be wrong."),
     ("What is grit?",
-     "Our word for getting back up after a fall. It scores how fast and how fully a stock "
-     "won back its own drops of 5% or more. It counts how often a year of holding it "
-     "ended in a gain. It checks how it held up in the real crises we replay. Scores rank the "
-     "names in your basket against each other."),
+     "Our word for getting back up after a fall. A stock scores high when it wins back "
+     "its losses fast and in full, in crash after crash."),
     ("Does the site store my data?",
-     "No. No account, no tracking. Your choices live in memory for this visit and are "
-     "gone when you close the tab. The contact form stores nothing: it only prepares an "
-     "email in your own email app. The server keeps public price files and short error "
-     "logs tagged with a random session reference. It also writes a line when each visit "
-     "starts, and a daily count of visits and starter baskets opened. Nothing in it is "
-     "about you."),
+     "No. No account, no tracking. Your choices are gone when you close the tab. "
+     "The contact form stores nothing. The server keeps only public prices and anonymous logs."),
 )
 
 

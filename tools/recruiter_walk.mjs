@@ -147,7 +147,7 @@ await step('switch to the jump-diffusion engine', async () => {
 });
 
 await step('flip to the short side', async () => {
-  await page.getByText('Bearish: short the book', { exact: true }).first().click();
+  await page.getByText('Bearish: you bet these stocks fall', { exact: true }).first().click();
   await page.waitForFunction(() => /short/i.test(document.querySelector('.verdict-sentence')?.textContent || ''));
   return `CVaR ${await verdict()}`;
 });

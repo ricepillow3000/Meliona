@@ -402,7 +402,7 @@ await step('allocation', async () => {
   await choose('Aim for a set level of yearly swings');
   await newVerdict(prev);
   await settle();
-  const vol = pct(await metric('Volatility per year'));
+  const vol = pct(await metric('Yearly swings (volatility)'));
   const s = await sentence();
   ok(Math.abs(vol - 10) <= 1.5, 'allocation: vol target 10% lands near 10% realised', `${vol}% realised`);
   ok(/levered \d+\.\d\d×/.test(s), 'allocation: the verdict names the leverage', (s.match(/levered [\d.]+×/) || [''])[0]);
@@ -446,11 +446,11 @@ await step('stress test', async () => {
       const days = (sen.match(/\((\d+) trading days\)/) || [])[1];
       // The verb follows the engine (ME-07): jump-diffusion replays nothing.
       const jd = eng.includes('jumps');
-      const said = jd ? `calibrated to the actual returns of ${sc}` : `Replaying the actual returns of ${sc}`;
+      const said = jd ? `fitted to the actual returns of ${sc}` : `Replaying the actual returns of ${sc}`;
       ok(sen.includes(said) && /^-?\d+(\.\d+)?%$/.test(v),
          `stress [${eng.split(' ')[0]}]: ${sc} replays and names itself`, `CVaR ${v}, ${days} trading days`
-         + (/Excludes/.test(sen) ? `, ${sen.match(/Excludes ([^-]+)-/)?.[1].trim()} excluded and disclosed` : ''));
-      const cap = await page.locator('[data-testid="stCaptionContainer"]', { hasText: jd ? 'Calibrating to actual market returns from' : 'Replaying actual market returns from' }).first().textContent().catch(() => '');
+         + (/Excludes/.test(sen) ? `, ${sen.match(/Excludes ([^:]+):/)?.[1].trim()} excluded and disclosed` : ''));
+      const cap = await page.locator('[data-testid="stCaptionContainer"]', { hasText: jd ? 'Fitting the jump model to actual market returns from' : 'Replaying actual market returns from' }).first().textContent().catch(() => '');
       ok(/\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d/.test(cap), `stress: ${sc} window shown`, cap.trim());
       await coneAgrees(`${sc}`);
     }
@@ -707,7 +707,7 @@ await step('map long', () => mapAudit('long'));
 
 await step('short side', async () => {
   const prev = await verdict();
-  await choose('Bearish: short the book');
+  await choose('Bearish: you bet these stocks fall');
   await page.waitForFunction(() => /short/i.test(document.querySelector('.verdict-sentence')?.textContent || ''));
   await settle();
   const g = await page.evaluate(() => [...document.querySelectorAll('.st-key-gungnir_zone svg text')].map(t => t.textContent));

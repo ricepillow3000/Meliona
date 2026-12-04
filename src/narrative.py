@@ -141,50 +141,49 @@ class SentenceKey(str, Enum):
 # never sees prices, so it can't say anything the dossier doesn't already hold.
 # every verb here describes something we measured.
 SENTENCES: dict[SentenceKey, str] = {
-    # John, 2026-11-09: "simplify this for non technical users ... fun to
-    # read and they understand 100%". Short sentences, everyday words, the
-    # same measured numbers.
     SentenceKey.FLYER_PAIRED: (
-        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over "
-        "the {momentum_lookback} trading days that ended {momentum_skip} days "
-        "ago, allowing for how much it swings ({momentum_per_vol:+.2f}). It "
-        "gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
-        "scores {grit_score:.0f} of 100 for grit. Its partner {partner} has "
-        "milder worst days: a tail {tail_gap_pts:.1f} points shallower."
+        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over the "
+        "{momentum_lookback} trading days that ended {momentum_skip} days ago, "
+        "allowing for its swings ({momentum_per_vol:+.2f}).\n"
+        "It gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
+        "scores {grit_score:.0f} of 100 for grit.\n"
+        "Its partner {partner} has milder worst days: a tail {tail_gap_pts:.1f} "
+        "points shallower."
     ),
     SentenceKey.FLYER_PAIRED_DEEPER: (
-        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over "
-        "the {momentum_lookback} trading days that ended {momentum_skip} days "
-        "ago, allowing for how much it swings ({momentum_per_vol:+.2f}). It "
-        "gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
-        "scores {grit_score:.0f} of 100 for grit. Its partner {partner} moves "
-        "apart from the rest, but its own tail is {tail_gap_abs_pts:.1f} "
-        "points deeper, so the pairing does not soften the worst days."
+        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over the "
+        "{momentum_lookback} trading days that ended {momentum_skip} days ago, "
+        "allowing for its swings ({momentum_per_vol:+.2f}).\n"
+        "It gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
+        "scores {grit_score:.0f} of 100 for grit.\n"
+        "Its partner {partner} moves apart from the rest, but its own tail is "
+        "{tail_gap_abs_pts:.1f} points deeper, so the pairing does not soften the "
+        "worst days."
     ),
     SentenceKey.FLYER_UNPAIRED: (
         "{ticker} leads: it gets {final_weight:.1%} of the book and could be "
-        "sold {exit_bucket}. It is #{momentum_rank} of {n_eligible} for its "
-        "climb over the {momentum_lookback} trading days that ended "
-        "{momentum_skip} days ago, allowing for how much it swings "
-        "({momentum_per_vol:+.2f}). No name qualified as its steady partner, "
-        "so it stands alone."
+        "sold {exit_bucket}.\n"
+        "It is #{momentum_rank} of {n_eligible} for its climb over the "
+        "{momentum_lookback} trading days that ended {momentum_skip} days ago, "
+        "allowing for its swings ({momentum_per_vol:+.2f}).\n"
+        "No name qualified as its steady partner, so it stands alone."
     ),
     SentenceKey.CUSHION_ANCHOR: (
         "{ticker} anchors {partner}. From the grittiest half of the names you "
-        "can hold, it scored best on the anchor test, {anchor_score:.0f} of "
-        "100: it moves little with the rest, swings little, has mild worst "
-        "days and grit ({grit_score:.0f} of 100). It gets {final_weight:.1%} "
-        "of the book, could be sold {exit_bucket}, and its tail is "
-        "{tail_gap_pts:.1f} points shallower than its partner's."
+        "can hold, it scored best on the anchor test: {anchor_score:.0f} of 100.\n"
+        "It moves little with the rest, swings little, and has mild worst days "
+        "and grit ({grit_score:.0f} of 100).\n"
+        "It gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
+        "its tail is {tail_gap_pts:.1f} points shallower than its partner's."
     ),
     SentenceKey.CUSHION_ANCHOR_DEEPER: (
         "{ticker} anchors {partner}. From the grittiest half of the names you "
-        "can hold, it scored best on the anchor test, {anchor_score:.0f} of "
-        "100, because it moves little with the rest and swings little (grit "
-        "{grit_score:.0f} of 100). It gets {final_weight:.1%} of the book and "
-        "could be sold {exit_bucket}. Its own tail is {tail_gap_abs_pts:.1f} "
-        "points deeper than its partner's, so it helps by moving differently, "
-        "not by milder worst days."
+        "can hold, it scored best on the anchor test: {anchor_score:.0f} of 100.\n"
+        "It moves little with the rest and swings little (grit {grit_score:.0f} "
+        "of 100).\n"
+        "It gets {final_weight:.1%} of the book and could be sold {exit_bucket}.\n"
+        "Its own tail is {tail_gap_abs_pts:.1f} points deeper than its partner's, "
+        "so it helps by moving differently, not by milder worst days."
     ),
     SentenceKey.EXCLUDED_NO_VOLUME: (
         "{ticker} shows no trading volume on this feed, so how fast it could "
@@ -197,44 +196,45 @@ SENTENCES: dict[SentenceKey, str] = {
     SentenceKey.EXCLUDED_CAPACITY: (
         "{ticker} trades too thinly: only {capacity_weight_per_day:.2%} of a "
         "${book_value:,.0f} book could be sold a day, so 1% of the book could "
-        "not be sold within {max_exit_days:.0f} day(s). It drops out once the "
-        "book is above ${book_breakpoint:,.0f}."
+        "not be sold within {max_exit_days:.0f} day(s).\n"
+        "It drops out once the book is above ${book_breakpoint:,.0f}."
     ),
     SentenceKey.EXCLUDED_MOMENTUM: (
         "{ticker} passes the checks (could be sold {exit_bucket}; grit "
-        "{grit_score:.0f} of 100), but it is not rising: its climb over the "
-        "{momentum_lookback} trading days that ended {momentum_skip} days ago "
-        "is {momentum_per_vol:+.2f}, allowing for its swings. So it is not "
-        "picked to lead."
+        "{grit_score:.0f} of 100), but it is not rising.\n"
+        "Its climb over the {momentum_lookback} trading days that ended "
+        "{momentum_skip} days ago is {momentum_per_vol:+.2f}, allowing for its "
+        "swings, so it is not picked to lead."
     ),
     SentenceKey.FLYER_PAIRED_EXTERNAL: (
-        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over "
-        "the {momentum_lookback} trading days that ended {momentum_skip} days "
-        "ago, allowing for how much it swings ({momentum_per_vol:+.2f}). It "
-        "gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
-        "scores {grit_score:.0f} of 100 for grit. Nothing in your list had "
-        "milder worst days, so its partner is {partner}, a steady holding not "
-        "on your list, with a tail {tail_gap_pts:.1f} points shallower."
+        "{ticker} leads: #{momentum_rank} of {n_eligible} for its climb over the "
+        "{momentum_lookback} trading days that ended {momentum_skip} days ago, "
+        "allowing for its swings ({momentum_per_vol:+.2f}).\n"
+        "It gets {final_weight:.1%} of the book, could be sold {exit_bucket}, and "
+        "scores {grit_score:.0f} of 100 for grit.\n"
+        "Nothing in your list had milder worst days, so its partner is {partner}, "
+        "a steady holding not on your list, with a tail {tail_gap_pts:.1f} points "
+        "shallower."
     ),
     SentenceKey.CUSHION_ANCHOR_EXTERNAL: (
         "{ticker} is a steady holding from outside your list, added to anchor "
-        "{partner} only because nothing in your list had milder worst days. "
+        "{partner} only because nothing in your list had milder worst days.\n"
         "It scores {anchor_score:.0f} of 100 on the anchor test, gets "
-        "{final_weight:.1%} of the book, could be sold {exit_bucket}, and its "
-        "tail is {tail_gap_pts:.1f} points shallower than its partner's."
+        "{final_weight:.1%} of the book, and could be sold {exit_bucket}.\n"
+        "Its tail is {tail_gap_pts:.1f} points shallower than its partner's."
     ),
     SentenceKey.EXCLUDED_GRIT_FLOOR: (
         "{ticker} is rising ({momentum_per_vol:+.2f} over the "
         "{momentum_lookback} trading days that ended {momentum_skip} days ago, "
-        "allowing for its swings) and could be sold {exit_bucket}, but its "
-        "grit, {grit_score:.0f} of 100, is outside the grittiest half, and the "
-        "grit floor is on."
+        "allowing for its swings) and could be sold {exit_bucket}.\n"
+        "But its grit, {grit_score:.0f} of 100, is outside the grittiest half, "
+        "and the grit floor is on."
     ),
     SentenceKey.EXCLUDED_RANK: (
         "{ticker} passes every check (could be sold {exit_bucket}; grit "
-        "{grit_score:.0f} of 100) but did not make the top {n_flyers} for its "
-        "climb over the {momentum_lookback} trading days that ended "
-        "{momentum_skip} days ago."
+        "{grit_score:.0f} of 100).\n"
+        "It did not make the top {n_flyers} for its climb over the "
+        "{momentum_lookback} trading days that ended {momentum_skip} days ago."
     ),
 }
 
@@ -674,9 +674,10 @@ def headline(book: list[TickerDossier]) -> str:
     n_ok = sum(1 for x in book if x.eligible and not x.is_fallback_anchor)
     days = f"{d.max_exit_days:.0f} day" + ("" if f"{d.max_exit_days:.0f}" == "1" else "s")
     line = (f"${d.book_value:,.0f} book: {n_ok} of your {d.n_universe} names "
-            f"can hold at least 1% of the book and sell it within {days}, "
-            f"trading at most {d.participation_rate:.0%} of a quiet day's volume "
-            f"(only 5 in 100 of the last {ADV_LOOKBACK_DAYS} trading days trade less).")
+            f"can hold at least 1% of the book and be sold within {days}.\n"
+            f"That assumes you trade at most {d.participation_rate:.0%} of a quiet "
+            f"day's volume (only 5 in 100 of the last {ADV_LOOKBACK_DAYS} trading "
+            f"days trade less).")
     # the count is the visitor's names only; an outside anchor still holds
     # part of the book, so it gets named with its weight
     out = [x for x in book if x.is_fallback_anchor]
@@ -684,6 +685,6 @@ def headline(book: list[TickerDossier]) -> str:
         names = " and ".join(x.ticker for x in out)
         weights = " and ".join(f"{x.final_weight:.1%}" for x in out)
         one = len(out) == 1
-        line += (f" {names}, {'an anchor' if one else 'anchors'} from outside "
+        line += (f"\n{names}, {'an anchor' if one else 'anchors'} from outside "
                  f"your list, {'holds' if one else 'hold'} {weights} of the book.")
     return line
