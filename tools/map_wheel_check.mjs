@@ -134,12 +134,12 @@ for (const [W, H] of SIZES) {
     let h = 0;
     while (el.scrollHeight - el.clientHeight < 3 && h < 4000) { h += 20; sp.style.height = h + 'px'; }
     while (el.scrollHeight - el.clientHeight > 3 && h > 0) { h -= 1; sp.style.height = h + 'px'; }
-    el.scrollTop = 0;
+    el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 3);
     const sc = document.querySelector('[data-testid="stMain"]');
     sc.style.scrollBehavior = 'auto';
     sc.scrollTop += f.getBoundingClientRect().top - 40;
     const r = el.getBoundingClientRect(), fr = f.getBoundingClientRect();
-    return { room: el.scrollHeight - el.clientHeight, x: fr.left + r.left + r.width / 2, y: fr.top + r.top + r.height / 2 };
+    return { room: el.scrollHeight - el.clientHeight - el.scrollTop, x: fr.left + r.left + r.width / 2, y: fr.top + r.top + r.height / 2 };
   }, MAP);
   if (brim) {
     await p.waitForTimeout(800);

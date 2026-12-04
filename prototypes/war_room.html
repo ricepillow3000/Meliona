@@ -78,7 +78,7 @@ body {
   font-size: 24px; font-weight: 400;
   color: var(--beige); margin: 0 0 2px; line-height: 1.1;
 }
-.side .sub { font-size: 11.5px; color: var(--dimtext); line-height: 1.5; margin-bottom: 16px; }
+.side .sub { font-size: 11.5px; color: var(--dimtext); line-height: 1.5; margin-bottom: 12px; }
 .runbtn {
   font-family: Georgia, serif; font-size: 15px; color: var(--beige);
   background: #2E2A25; border: 1px solid rgba(217,192,137,0.45);
@@ -114,7 +114,7 @@ body {
 .gloss .gi { color: var(--mute); margin: 4px 0 2px; }
 .gloss dt { color: var(--bronzesoft); margin-top: 9px; }
 .gloss dd { color: var(--mute); }
-.ctl { margin-top: 15px; }
+.ctl { margin-top: 12px; }
 .ctl-h {
   font-size: 11px; color: var(--bronzetext); border-bottom: 1px solid var(--line);
   padding-bottom: 5px; margin-bottom: 8px;
@@ -144,6 +144,16 @@ select {
   font-size: 10.5px; color: var(--dimtext); line-height: 1.55;
 }
 .side .foot b { color: var(--mute); font-weight: 400; }
+.receipt { margin-top: 12px; padding: 9px 12px 8px; border: 1px solid var(--line2);
+  border-top: 2px solid var(--bronze); background: rgba(21,18,13,0.55);
+  font-size: 11.5px; line-height: 1.45; animation: rcptIn .2s ease-out; }
+.receipt .rh { font-size: 13px; color: #C6A26B; margin-bottom: 3px; }
+.receipt .rr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 3px 0; border-bottom: 1px solid var(--line); color: var(--mute); }
+.receipt .rr b { font-weight: 400; color: var(--beige); text-align: right; flex: none; }
+.receipt .rn { color: var(--mute); margin-top: 5px; text-wrap: pretty; }
+@keyframes rcptIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .receipt { animation: none; } }
 /* the model statement folds under a plain lead (John, 2026-11-09) */
 .side .foot details { margin-top: 6px; }
 .side .foot summary { cursor: pointer; color: var(--mute); }
@@ -392,7 +402,7 @@ select {
     <div class="coords" id="tipCo"></div>
     <div class="m" id="tipM"></div>
     <div class="sc" id="tipSc"></div>
-    <div class="hint">Stylized scenario reading, not a forecast</div>
+    <div class="hint">A what-if reading, not a forecast</div>
   </div>
   </div>
   <p id="mapSummary" class="sr-only" role="region" aria-live="polite"
@@ -401,7 +411,7 @@ select {
   <!-- settings and tools -->
   <aside class="side glass" id="sidePanel">
     <h1>Risk Topology</h1>
-    <div class="sub">Where the book can drift over the next 30 trading days, and what it costs to be wrong.</div>
+    <div class="sub">Where your portfolio could drift over the next 30 trading days.</div>
     <button class="runbtn" id="btnRun">Run simulation</button>
     <button class="explbtn" id="btnExplain" aria-expanded="false" aria-controls="glossary">Explain the map</button>
     <!-- John, 2026-10-19: the button "does not work or direct me anywhere" - it
@@ -409,97 +419,76 @@ select {
          glossary right under the button (on screen at every width), and every
          short form the map prints is defined here. Static text: no payload. -->
     <section id="glossary" class="gloss" aria-label="Reading the map" hidden>
-      <p class="gh">Reading the map</p>
-      <p class="gi">Every short form on this map, in plain words. While this is open, point at or tap any mark on the map to have it named.</p>
+      <p class="gi">Point at anything on the map to name it.</p>
       <dl>
-        <dt>Expected shortfall (ES) 97.5%</dt>
-        <dd>The average loss across the worst 2.5% of the 10,000 simulated 30-trading-day outcomes.</dd>
-        <dt>VaR 95</dt>
-        <dd>The loss that only the worst 5% of those outcomes go beyond.</dd>
-        <dt>T+30</dt>
-        <dd>Thirty trading days after the last close.</dd>
-        <dt>Mean-reverting (Ornstein-Uhlenbeck, OU) Monte Carlo</dt>
-        <dd>The simulation engine. Each path moves the book's beta and volatility day by day, with a pull back toward their long-run levels: an Ornstein-Uhlenbeck process (volatility moves on a log scale).</dd>
-        <dt>AR(1)</dt>
-        <dd>The one-step rule the model is fitted with: tomorrow's value is a constant, plus a fraction of today's, plus a random shock.</dd>
-        <dt>Long-run vol</dt>
-        <dd>The volatility level the simulation pulls the book back toward, estimated from its own history.</dd>
-        <dt>Calm · Baseline · Stressed</dt>
-        <dd>Baseline uses the shock sizes fitted to the book. Stressed makes them 1.4 times larger and adds 0.10 to their correlation; Calm makes them 0.7 times as large. A stated policy, not an estimate.</dd>
-        <dt>Beta</dt>
-        <dd>How much the book moves with the market, measured over the last 63 trading days.</dd>
-        <dt>Vol</dt>
-        <dd>How big the book's daily swings are, over the last 21 trading days, stated per year.</dd>
-        <dt>Daily closes (EOD)</dt>
-        <dd>End-of-day adjusted closing prices from Yahoo Finance, not real-time.</dd>
-        <dt>Days fitted</dt>
-        <dd>The trading days on which both the book's beta and its volatility could be measured; the model is fitted on them.</dd>
-        <dt>Perimeter and breach</dt>
-        <dd>The perimeter is a risk-limit line at 3 times today's volatility (kept between 35% and 90%) or at beta plus 0.8 (capped at 1.9; mirrored for a short book). A breach is a path that touches it at any point in the 30 days.</dd>
-        <dt>Rings 68 · 95 · 99.7%</dt>
-        <dd>The share of simulated end points that falls inside each ring.</dd>
-        <dt>Shock correlation · leverage effect</dt>
-        <dd>How the beta and volatility shocks move together, and how a day's return moves with the volatility shock (usually negative: falling prices tend to lift volatility).</dd>
-        <dt>Shocks widened (k)</dt>
-        <dd>A factor between 1 and 3, measured by replaying the book's own history with only earlier data, that widens the shocks until the 68% ring really holds about 68% of 30-day outcomes.</dd>
-        <dt>Anchor effect</dt>
-        <dd>How many percentage points less the pair fell at its worst than the flyer alone, on replayed real days: "shallower" means it fell less, "deeper" more.</dd>
-        <dt>Flyer · anchor</dt>
-        <dd>Here the flyer is the most volatile name in your basket; the anchor is a steadier, defensive name paired with it, weighted so each carries an equal share of the risk. The Book picks its leaders by their recent climb instead, so the two can name different stocks.</dd>
-        <dt>ES 97.5 · daily</dt>
-        <dd>In the pairing panel: the same worst-2.5% average, measured on real daily returns instead of simulated 30-day paths.</dd>
+        <dt>Dots</dt>
+        <dd>Your names. Further right: moves more with the market. Higher: swings more.</dd>
+        <dt>Cloud and rings</dt>
+        <dd>Where your portfolio could drift over 30 trading days. Most runs end inside the rings.</dd>
+        <dt>Danger line</dt>
+        <dd>A set risk limit. The top of the map shows how many runs cross it.</dd>
+        <dt>Bad 30-day loss</dt>
+        <dd>The average loss in the worst 2.5% of runs.</dd>
+        <dt>Flyer and anchor</dt>
+        <dd>A risky name plus a steady one. Each takes half the risk, so the anchor holds most of the money.</dd>
+        <dt>Calm, Normal, Stressed</dt>
+        <dd>Normal uses shocks from your own past. Stressed makes them bigger, Calm smaller.</dd>
       </dl>
     </section>
     <div class="ctl">
-      <div class="ctl-h">Engine</div>
-      <div class="row"><label for="selCal">Calibration</label>
+      <div class="ctl-h">Market mood</div>
+      <div class="row"><label for="selCal">Shocks</label>
         <select id="selCal">
           <option value="calm">Calm</option>
-          <option value="base" selected>Baseline</option>
+          <option value="base" selected>Normal</option>
           <option value="stress">Stressed</option>
         </select></div>
     </div>
     <div class="ctl">
-      <div class="ctl-h">Overlays</div>
+      <div class="ctl-h">Show</div>
       <!-- each switch is named by its row's words (for=) and by aria-label:
            the browser reported an empty name for all three (UX check,
            2026-11-04) -->
-      <div class="row"><label for="tgAtmo">Density &amp; probability rings</label>
-        <label class="tog"><input type="checkbox" id="tgAtmo" aria-label="Density and probability rings" checked><span class="pip"></span></label></div>
-      <div class="row"><label for="tgMarks">Hazard &amp; VaR guides</label>
-        <label class="tog"><input type="checkbox" id="tgMarks" aria-label="Hazard and VaR guides" checked><span class="pip"></span></label></div>
-      <div class="row"><label for="tgLinks">Defensive links</label>
-        <label class="tog"><input type="checkbox" id="tgLinks" aria-label="Defensive links" checked><span class="pip"></span></label></div>
+      <div class="row"><label for="tgAtmo">Likely range rings</label>
+        <label class="tog"><input type="checkbox" id="tgAtmo" aria-label="Likely range rings" checked><span class="pip"></span></label></div>
+      <div class="row"><label for="tgMarks">Danger line and loss guide</label>
+        <label class="tog"><input type="checkbox" id="tgMarks" aria-label="Danger line and loss guide" checked><span class="pip"></span></label></div>
+      <div class="row"><label for="tgLinks">Pair links</label>
+        <label class="tog"><input type="checkbox" id="tgLinks" aria-label="Pair links" checked><span class="pip"></span></label></div>
     </div>
+    <div id="pairReceipt" class="receipt" aria-live="polite" hidden></div>
     <div class="foot" id="paramsFoot">
+      Demo numbers from a made-up portfolio. The live page draws yours.
+      <details><summary>The maths, for specialists</summary>
       <b>State model:</b> OU beta, log-OU volatility, exact AR(1) transition,
       shock corr +0.45, return leverage effect -0.50. 10,000 paths per run,
       T+30 trading days. All statistics are computed from the simulated paths
       on this page. Demo calibration; production wiring reads the live engine payload.
+      </details>
     </div>
   </aside>
 
   <!-- statistics band -->
   <header class="hud glass">
     <div class="verdict">
-      <div class="k">Expected shortfall · 97.5% · T+30</div>
+      <div class="k">Bad 30-day loss</div>
       <div class="nrow">
         <div class="n" id="hudES">--<em>%</em></div>
         <div class="histwrap">
           <canvas id="histCv" width="172" height="32"></canvas>
-          <div class="histcap" id="histCap">10,000 simulated 30-day outcomes</div>
+          <div class="histcap" id="histCap">10,000 simulated 30-day runs</div>
         </div>
       </div>
-      <div class="s">Average loss across the worst 2.5% of simulated paths.</div>
+      <div class="s">Average loss in the worst 2.5% of 10,000 simulated 30-day runs.</div>
     </div>
     <div class="tiles">
-      <div class="tile" title="If the next 30 days land in the worst 5% of simulated paths, the loss is at least this much."><div class="l">VaR 95 · T+30</div><div class="v" id="hudVaR">--</div><div class="d">simulated quantile</div></div>
-      <div class="tile" title="The volatility level the book keeps returning to, estimated from its own history."><div class="l" id="hudT2L">Sharpe · simulated</div><div class="v" id="hudSharpe">--</div><div class="d" id="hudT2D">annualized, demo drift</div></div>
-      <div class="tile" title="Share of the 10,000 simulated paths that touched the danger perimeter at any point in 30 days."><div class="l">Breach probability</div><div class="v" id="hudTail">--</div><div class="d">paths touching perimeter</div></div>
+      <div class="tile" title="In the worst 1 run in 20, the loss is at least this much."><div class="l">1-in-20 loss</div><div class="v" id="hudVaR">--</div><div class="d">worse only 1 run in 20</div></div>
+      <div class="tile" title="The yearly swing size this portfolio keeps settling back to."><div class="l" id="hudT2L">Reward for risk</div><div class="v" id="hudSharpe">--</div><div class="d" id="hudT2D">per year, demo numbers</div></div>
+      <div class="tile" title="Share of the 10,000 simulated runs that touch the danger line at any point in 30 days."><div class="l">Chance of crossing the danger line</div><div class="v" id="hudTail">--</div><div class="d">share of runs that cross it</div></div>
     </div>
     <div class="chips">
-      <div class="chip" id="chipEngine">Engine · mean-reverting Monte Carlo</div>
-      <div class="chip" id="chipBase">Today · beta 1.00 · vol 20%</div>
+      <div class="chip" id="chipEngine">Model · Normal</div>
+      <div class="chip" id="chipBase">Today · market link 1.00 · swings 20% a year</div>
     </div>
   </header>
 
@@ -507,15 +496,15 @@ select {
   <div class="inspector glass" id="inspPanel">
     <div class="insp-h">
       <div class="k">Defensive pairing</div>
-      <div class="t">Flyer · anchor, ranked by anchor effect</div>
+      <div class="t">A risky name with a steady one, best first</div>
     </div>
     <div class="standings" id="standings"></div>
     <div class="detail" id="detail"></div>
   </div>
 
   <div class="chipbar">
-    <span class="mchip">Risk map · beta × realized volatility</span>
-    <span class="mchip warn" id="provTag">Demo calibration</span>
+    <span class="mchip">Risk map · market link (beta) × yearly swings (volatility)</span>
+    <span class="mchip warn" id="provTag">Demo numbers</span>
   </div>
 
 </div>
@@ -826,11 +815,11 @@ function drawTerrain() {
   g.fillStyle = '#B49563';   /* --bronzetext */
   g.font = '10px Georgia';
   g.textAlign = 'right';
-  g.fillText('Portfolio beta', W - PAD.r - 4, H - 10);
+  g.fillText('Market link (beta)', W - PAD.r - 4, H - 10);
   g.textAlign = 'center';
   g.save();
   g.translate(PAD.l - 46, PAD.t + (H - PAD.t - PAD.b) / 2); g.rotate(-Math.PI / 2);
-  g.fillText('Annualized volatility (realized)', 0, 0);
+  g.fillText('Yearly swings (volatility)', 0, 0);
   g.restore();
 
   /* hazard ground (hatch only; the boundary is intel) */
@@ -920,7 +909,7 @@ function drawFog() {
 
   /* mass rings - long caption only when the ring has room for it */
   const rings = [
-    [cloud.r68, rPix > 80 ? '68% of simulated end-states' : '68%'],
+    [cloud.r68, rPix > 80 ? '68% of runs end inside' : '68%'],
     [cloud.r95, '95%'],
     [cloud.r997, '99.7%'],
   ];
@@ -960,7 +949,7 @@ function drawIntel() {
       /* labels live on the left, in tail territory - the right edge is
          where high-beta units actually sit */
       g.fillStyle = 'rgba(217,192,137,0.75)'; g.textAlign = 'left'; g.font = '10px Georgia';
-      g.fillText('1d VaR95 = ' + Math.round(varPct * 100) + '% at sigma ' + Math.round(v * 100) + '%', PAD.l + 8, y - 5);
+      g.fillText('A bad day loses ' + Math.round(varPct * 100) + '% here (1 day in 20)', PAD.l + 8, y - 5);
     }
     g.setLineDash([]);
     /* hazard boundary */
@@ -973,7 +962,7 @@ function drawIntel() {
     /* ember as words: rgba(166,75,51,0.7) measured 2.16:1 on the terrain */
     g.fillStyle = '#D98463'; g.font = '10px Georgia';
     g.textAlign = BSGN > 0 ? 'right' : 'left';
-    g.fillText('Maximum VaR breach perimeter', hx - BSGN * 10, hy - 7);
+    g.fillText('Danger line', hx - BSGN * 10, hy - 7);
   }
 
   /* faction names ride above the fog: cluster identity is intel */
@@ -1189,29 +1178,29 @@ function startCouriers(linkIdx, dur) {
 const EXPLAIN = {
   asset: (t, f) => f === 'Anchor pool'
     ? [t + ' · candidate hedge, not held',
-       'A defensive name the pairing tournament may buy against the flyer. It is not in the book, so it sits at its own measured beta and volatility, across its full loaded history.']
+       'A steady name the pairing may use. You do not hold it.']
     : [t + ' · one holding',
-    'Sits at its measured risk address: how hard it moves with the market (left-right) and how violently it moves day to day (up-down). Both are measured across its full loaded history, while the book\'s own mark uses a recent rolling window, so a holding and the book are two readings of the same axes: an average against a right-now.'],
+       'Further right: it moves more with the market. Higher: its price swings more. Measured over its whole history.'],
   portfolio: () => ['Portfolio · you are here',
-    'The whole book today, measured from rolling windows of its real returns. Every simulated future starts from this exact spot.'],
+    'Your whole portfolio today. Every simulated run starts here.'],
   link: pr => [pr.fl + ' · ' + pr.an + ', defensive pair',
-    'Two-asset risk parity: the flyer (' + pr.fl + ') and the anchor (' + pr.an + ') each carry an equal share of the risk, and the anchor holds most of the money. Tether them and ' + (BSGN > 0 ? 'a crash in the flyer' : 'a squeeze in the shorted flyer') + ' digs a shallower hole. Click the link to see the replayed history.'],
-  ring: pct => [pct + ' probability ring',
-    'After 10,000 simulated 30-day futures, ' + pct + ' of them end inside this ring. Counted from the simulation, not assumed. The farther out, the darker: the fog is where the book almost never lands.'],
-  perimeter: () => ['Maximum VaR breach perimeter',
-    'The danger line, set by a disclosed policy (3x today\'s volatility, floored at 35% and capped at 90%, or beta '
-    + (BSGN > 0 ? 'up 0.8, capped at 1.9' : 'down 0.8, capped at -1.9; this book is short, so the betas of its holdings are negated and the perimeter is mirrored')
-    + '). Any simulated path that crosses it burns ember and counts toward the breach probability in the top bar.'],
-  iso: pct => ['Iso-VaR guide · ' + pct + ' daily',
-    'A reference altitude: at this volatility, a normal bad day (worst 5%) costs about ' + pct + '. Higher on the map = bigger daily losses at the same odds.'],
-  xaxis: () => ['Portfolio beta · the x-axis',
-    'Market sensitivity. 1.0 moves with the market, 0 ignores it, negative moves against it. Drifting right means the book behaves more like the index.'],
-  yaxis: () => ['Realized volatility · the y-axis',
-    'How big the daily swings actually are, annualized, measured from real returns.'],
-  tail: () => ['Tail territory',
-    'Beyond the 99.7% ring. The simulation almost never reaches here in 30 days, yet this is where blowups happen, so the map keeps it in view instead of cropping it.'],
-  terrain: () => ['The terrain · one Monte Carlo run',
-    'Every thread is one simulated 30-day future of the book, stepping day by day through dynamics calibrated on its real history. The bright web is where futures crowd; ember threads crossed the danger line.'],
+    'Each name carries an equal share of the risk, so the anchor (' + pr.an + ') holds most of the money. If the flyer (' + pr.fl + ') ' + (BSGN > 0 ? 'crashes' : 'gets squeezed') + ', the pair falls less. Click to see real history.'],
+  ring: pct => [pct + ' ring',
+    'Of 10,000 simulated 30-day runs, ' + pct + ' end inside this ring. The darker the shade, the rarer the landing.'],
+  perimeter: () => ['Danger line',
+    'A set limit: 3 times today\'s swings (floored at 35%, capped at 90%), or a market link 0.8 '
+    + (BSGN > 0 ? 'higher (capped at 1.9)' : 'lower (capped at -1.9). This book is short, so the line is mirrored')
+    + '. A run that crosses it turns red and counts in the chance at the top.'],
+  iso: pct => ['Loss guide · ' + pct + ' a day',
+    'At this level of swings, a bad day (1 in 20) loses about ' + pct + '. Higher on the map means bigger daily losses.'],
+  xaxis: () => ['Market link (beta) · across',
+    '1.0 moves with the market, 0 ignores it, below 0 moves against it. Further right: more like the index.'],
+  yaxis: () => ['Yearly swings (volatility) · up',
+    'How big the daily swings are, per year, measured from real returns.'],
+  tail: () => ['Far out',
+    'Beyond the 99.7% ring. Runs almost never get here, but blowups live here, so the map keeps it in view.'],
+  terrain: () => ['The terrain · one run',
+    'Each thread is one simulated 30-day future. Bright where runs crowd; red threads crossed the danger line.'],
 };
 
 /* the asset nearest the pointer within r px: on a phone's narrow plot two dots
@@ -1270,19 +1259,19 @@ function scenarioText(b, v) {
   const db = Math.abs(b) - Math.abs(DEMO.base.beta), dv = v - DEMO.base.vol;
   const d = S.cloud.maha(b, v);
   let sev;
-  if (d < S.cloud.r68) sev = 'Within normal drift.';
-  else if (d < S.cloud.r95) sev = 'Stressed but survivable.';
-  else if (d < S.cloud.r997) sev = 'Crisis regime.';
-  else sev = 'Tail event, beyond the simulated frontier.';
+  if (d < S.cloud.r68) sev = 'Normal drift.';
+  else if (d < S.cloud.r95) sev = 'Stressed, but survivable.';
+  else if (d < S.cloud.r997) sev = 'A crisis.';
+  else sev = 'Beyond anything simulated.';
   let dir;
-  if (dv > 0.06 && db > 0.15) dir = 'Vol expands while market exposure builds: crowded momentum unwinds, margin pressure builds, correlations converge toward one.';
-  else if (dv > 0.06 && db < -0.15) dir = 'Vol spikes while market exposure sheds: hedges are biting during systemic stress, the book behaves defensively at a cost.';
-  else if (dv > 0.06) dir = 'Vol expands at steady beta: single-name shocks or an event window, index exposure unchanged.';
-  else if (dv < -0.04 && db > 0.15) dir = 'Calm tape with market exposure building: carry-friendly regime, complacency risk if leverage keeps building.';
-  else if (dv < -0.04) dir = 'Vol compresses: quiet regime, premium selling crowds in, the next shock gets sharper.';
-  else if (db > 0.2) dir = 'Market exposure builds at steady vol: the book is drifting toward index risk without volatility payback.';
-  else if (db < -0.2) dir = 'Market exposure sheds at steady vol: de-risking into cash-like or short-correlated sleeves.';
-  else dir = 'Near current coordinates: no material regime change required.';
+  if (dv > 0.06 && db > 0.15) dir = 'Swings grow as the market link builds: crowded trades unwind.';
+  else if (dv > 0.06 && db < -0.15) dir = 'Swings jump as the market link falls: the hedges work, at a cost.';
+  else if (dv > 0.06) dir = 'Swings grow, market link steady: a single-name shock.';
+  else if (dv < -0.04 && db > 0.15) dir = 'Calm tape, market link building: watch for complacency.';
+  else if (dv < -0.04) dir = 'Swings shrink: quiet now, the next shock hits harder.';
+  else if (db > 0.2) dir = 'Market link builds, swings steady: drifting toward index risk.';
+  else if (db < -0.2) dir = 'Market link sheds, swings steady: de-risking.';
+  else dir = 'Close to today: no big change needed.';
   return sev + ' ' + dir;
 }
 
@@ -1330,16 +1319,15 @@ function updateSummary() {
   const st = S.stats, b = DEMO.base, hz = DEMO.hazard;
   const units = DEMO.assets.length, links = DEMO.pairs.length;
   document.getElementById('mapSummary').textContent =
-    'Risk Topology, described in text. The book starts at beta ' + b.beta.toFixed(2) +
-    ' and ' + Math.round(b.vol * 100) + '% annualised volatility. Over ' + DAYS +
-    ' trading days the simulation puts the average loss in the worst 2.5% of outcomes at ' +
-    (st.es * 100).toFixed(1) + '%, and the 95% value at risk at ' + (st.var95 * 100).toFixed(1) +
-    '%. ' + (st.pBreach * 100).toFixed(1) + '% of simulated paths touch the danger perimeter, ' +
-    'which this engine sets at ' + Math.round(hz.volMax * 100) + '% volatility or beta ' +
-    (BSGN > 0 ? 'above ' : 'below ') + hz.betaMax.toFixed(2) +
-    '. The map plots ' + units + ' assets by beta and volatility' +
+    'Risk Topology, described in text. Your portfolio starts with a market link (beta) of ' + b.beta.toFixed(2) +
+    ' and yearly swings (volatility) of ' + Math.round(b.vol * 100) + '%. Over ' + DAYS +
+    ' trading days, the average loss in the worst 2.5% of simulated runs is ' +
+    (st.es * 100).toFixed(1) + '%, and 1 run in 20 loses at least ' + (st.var95 * 100).toFixed(1) +
+    '%. ' + (st.pBreach * 100).toFixed(1) + '% of runs cross the danger line, set at ' + Math.round(hz.volMax * 100) +
+    '% yearly swings or a market link ' + (BSGN > 0 ? 'above ' : 'below ') + hz.betaMax.toFixed(2) +
+    '. The map plots ' + units + ' names by market link and yearly swings' +
     (links ? ', with ' + links + ' defensive pairings drawn as links' : '') +
-    '. Long-run volatility is ' + Math.round(MU_V * 100) + '%. ' + (DEMO.provenance || '');
+    '. Swings settle back toward ' + Math.round(MU_V * 100) + '% a year. ' + (DEMO.provenance || '');
 }
 
 function updateHUD() {
@@ -1347,20 +1335,17 @@ function updateHUD() {
   document.getElementById('hudES').innerHTML = '-' + (st.es * 100).toFixed(1) + '<em>%</em>';
   document.getElementById('hudVaR').innerHTML = '-' + (st.var95 * 100).toFixed(1) + '<small>%</small>';
   if (DEMO.live) {
-    document.getElementById('hudT2L').textContent = 'Long-run vol · calibrated';
-    document.getElementById('hudT2D').textContent = 'level its volatility is pulled back to';
+    document.getElementById('hudT2L').textContent = 'Normal swing size';
+    document.getElementById('hudT2D').textContent = 'where swings settle back to';
     document.getElementById('hudSharpe').textContent = Math.round(MU_V * 100) + '%';
   } else {
     document.getElementById('hudSharpe').textContent = st.sharpe.toFixed(2);
   }
   document.getElementById('hudTail').textContent = fmtPct(st.pBreach, 1);
-  /* words, not codes: "OU-state" and "BASE"/"STRESS" meant nothing to a
-     visitor, and the chips' uppercase turned β/σ into capitals that read as
-     other letters (John, 2026-10-19). Every term is in the glossary. */
   document.getElementById('chipEngine').textContent =
-    'Engine · mean-reverting Monte Carlo · ' + document.getElementById('selCal').selectedOptions[0].text;
+    'Model · ' + document.getElementById('selCal').selectedOptions[0].text;
   document.getElementById('chipBase').textContent =
-    'Today · beta ' + DEMO.base.beta.toFixed(2) + ' · vol ' + Math.round(DEMO.base.vol * 100) + '%';
+    'Today · market link ' + DEMO.base.beta.toFixed(2) + ' · swings ' + Math.round(DEMO.base.vol * 100) + '% a year';
   drawHist();
   updateSummary();
 }
@@ -1373,13 +1358,14 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
+const PAIR_RUNS = 10000;
 function pairMC(pr, seed) {
   /* demo mode only: 10,000 Gaussian daily-loop draws. In live mode the
      displayed numbers come from the engine's real-history backtest. */
   const A = DEMO.assets.find(a => a.t === pr.fl), B = DEMO.assets.find(a => a.t === pr.an);
   const w = pr.wFlyer !== undefined ? pr.wFlyer : B.v / (A.v + B.v);
   const rng = mulberry32(seed);
-  const N = 10000;
+  const N = PAIR_RUNS;
   const solo = new Float64Array(N), blend = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     let ps = 0, pb = 0;
@@ -1443,7 +1429,7 @@ function cushText(cu, live) {
 function renderDetail() {
   const el = document.getElementById('detail');
   if (!DEMO.pairs.length) {
-    el.innerHTML = '<div class="pnote">No pair linkages available for this universe.</div>';
+    el.innerHTML = '<div class="pnote">No pairings for this universe.</div>';
     return;
   }
   const pr = DEMO.pairs[S.selPair];
@@ -1453,31 +1439,27 @@ function renderDetail() {
   const esPair = real ? real.esPair : st.esPair;
   const cush = real ? real.cushion : st.cushion;
   const volP = real ? real.volPair : st.volPair;
-  const ctrTarget = real ? real.nDays : 10000;
-  const ctrLabel = real ? 'Trading days replayed · this linkage' : 'Simulator runs · this linkage';
-  const cushLabel = real ? 'Anchor effect' : 'Anchor effect · crisis';
-  const esUnit = real ? 'daily' : 'T+30';
+  const ctrTarget = real ? real.nDays : PAIR_RUNS;
+  const ctrLabel = real ? 'Real trading days tested' : 'Simulated runs';
+  const cushLabel = real ? 'Anchor effect' : 'Anchor effect · simulated';
+  const bad = real ? 'Bad-day loss' : 'Bad 30-day loss';
   el.innerHTML =
     linkDiagramSVG(pr, st) +
     '<div class="dgrid">' +
-    '<div class="dcell"><div class="l">ES 97.5 · solo · ' + esUnit + '</div><div class="v">-' + (esSolo * 100).toFixed(1) + '<small>%</small></div></div>' +
-    '<div class="dcell"><div class="l">ES 97.5 · pair · ' + esUnit + '</div><div class="v">-' + (esPair * 100).toFixed(1) + '<small>%</small></div></div>' +
+    '<div class="dcell"><div class="l">' + bad + ' · alone</div><div class="v">-' + (esSolo * 100).toFixed(1) + '<small>%</small></div></div>' +
+    '<div class="dcell"><div class="l">' + bad + ' · paired</div><div class="v">-' + (esPair * 100).toFixed(1) + '<small>%</small></div></div>' +
     '<div class="dcell"><div class="l">' + cushLabel + '</div><div class="v">' + cushText(cush, !!real) + '</div></div>' +
-    '<div class="dcell"><div class="l">Blend vol</div><div class="v">' + (volP * 100).toFixed(1) + '<small>%</small></div></div>' +
+    '<div class="dcell"><div class="l">Pair\'s yearly swings</div><div class="v">' + (volP * 100).toFixed(1) + '<small>%</small></div></div>' +
     '</div>' +
     '<div class="runctr"><div class="l">' + ctrLabel + '</div>' +
     '<div class="n"><span id="ctrN">0</span><small> / ' + ctrTarget.toLocaleString('en-US') + '</small></div>' +
     '<div class="runbar"><i id="ctrBar"></i></div>' +
-    '<div class="agents-note">The dots crossing this link on the map are the tally itself: each courier is one block of the ' + (real ? 'replayed days' : 'draws') + ' being counted into these numbers. They stop when the count completes.</div>' +
+    '<div class="agents-note">The dots on the link are the ' + (real ? 'days' : 'runs') + ' being counted.</div>' +
     '</div>' +
     (real
-      ? '<div class="pnote"><b>Paper trail.</b> ES and the anchor effect come from the engine\'s real-history pair backtest: ' +
-        'actual daily returns, monthly rebalance, no lookahead, over ' + real.nDays.toLocaleString('en-US') + ' trading days ' +
-        'of Yahoo Finance adjusted closes. Weights are exact two-asset risk parity. Pair correlation ' + pr.rho.toFixed(2) + ' measured on the same window.</div>'
-      : '<div class="pnote"><b>Limits.</b> Pair statistics come from a Gaussian daily-loop Monte Carlo ' +
-        'on demo calibration (flyer drift 10%, anchor 4%, pair correlation ' + pr.rho.toFixed(2) + '). ' +
-        'Weights are exact two-asset risk parity: each leg carries an equal share of the risk, the anchor holds most of the money. ' +
-        'Correlations converge toward one in real crashes; the live engine replays actual crisis windows instead.</div>');
+      ? '<div class="pnote"><b>Paper trail.</b> Real Yahoo daily returns over ' + real.nDays.toLocaleString('en-US') +
+        ' trading days, rebalanced monthly with no peeking ahead. Each name carries equal risk, and the pair moves together at ' + pr.rho.toFixed(2) + ' (correlation).</div>'
+      : '<div class="pnote"><b>Limits.</b> Demo numbers from a simple simulation, not real prices. Real crashes pull names down together; the live page replays real crises instead.</div>');
 
   /* counter eases to the REAL count behind the numbers; couriers on the map
      travel exactly while it fills */
@@ -1495,6 +1477,28 @@ function renderDetail() {
   };
   ctrRAF = requestAnimationFrame(tick);
 }
+
+function receiptHTML(pr, st, cu) {
+  const real = pr.real || null;
+  const row = (l, v) => '<div class="rr"><span>' + l + '</span><b>' + v + '</b></div>';
+  const kept = st.w < 0.5 ? 'The steady name holds most of the money, so ' : 'Each name carries half the risk, so ';
+  return '<div class="rh">Your pairing, in plain words</div>' +
+    row(esc(pr.fl) + ', the flyer', Math.round(st.w * 100) + '% of the money') +
+    row(esc(pr.an) + ', the anchor', Math.round((1 - st.w) * 100) + '% of the money') +
+    row('Share of the risk', 'Half each') +
+    row('Worst fall, next to ' + esc(pr.fl) + ' alone', Math.abs(cu * 100).toFixed(1) + ' points ' + (cu >= 0 ? 'smaller' : 'bigger')) +
+    row(real ? 'Real trading days tested' : 'Simulated runs', (real ? real.nDays : PAIR_RUNS).toLocaleString('en-US')) +
+    '<p class="rn">' + (cu >= 0 ? kept + 'the pair fell less in bad times.' : 'Here the steady name did not soften the worst fall.') +
+    ' Past results, not a promise.</p>';
+}
+function showReceipt() {
+  if (!DEMO.pairs.length) return;
+  const el = document.getElementById('pairReceipt');
+  el.innerHTML = receiptHTML(DEMO.pairs[S.selPair], S.pairStats[S.selPair], cushOf(S.selPair));
+  el.hidden = false;
+}
+function hideReceipt() { document.getElementById('pairReceipt').hidden = true; }
+function refreshReceipt() { if (!document.getElementById('pairReceipt').hidden) showReceipt(); }
 
 function renderStandings() {
   const el = document.getElementById('standings');
@@ -1516,7 +1520,7 @@ function renderStandings() {
     '</div>').join('');
   const pick = row => {
     S.selPair = +row.dataset.i;
-    renderStandings(); renderDetail(); drawIntel();
+    renderStandings(); renderDetail(); drawIntel(); refreshReceipt();
   };
   el.querySelectorAll('.srow').forEach(row => {
     row.addEventListener('click', () => pick(row));
@@ -1534,6 +1538,7 @@ let trailAnimRAF = null;
 function runSimulation() {
   const btn = document.getElementById('btnRun');
   btn.disabled = true;
+  hideReceipt();
   const big = simulate(10000, S.runSeed, S.cal, false);
   S.cloud = fitCloud(big.ends, big.n);
   S.stats = computeStats(big);
@@ -1543,7 +1548,7 @@ function runSimulation() {
 
   drawMap(); drawFog(); updateHUD();
 
-  if (S.reduced) { drawTrails(1); btn.disabled = false; return; }
+  if (S.reduced) { drawTrails(1); btn.disabled = false; showReceipt(); return; }
   if (trailAnimRAF) cancelAnimationFrame(trailAnimRAF);
   const t0 = performance.now(), DUR = 3400;
   const tick = now => {
@@ -1552,7 +1557,7 @@ function runSimulation() {
     const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
     drawTrails(e);
     if (p < 1) trailAnimRAF = requestAnimationFrame(tick);
-    else { drawTrails(1); btn.disabled = false; }
+    else { drawTrails(1); btn.disabled = false; showReceipt(); }
   };
   trailAnimRAF = requestAnimationFrame(tick);
 }
@@ -1627,7 +1632,7 @@ shell.addEventListener('mousemove', e => {
       document.getElementById('tipCo').textContent = ex[0];
       document.getElementById('tipM').textContent = ex[1];
       tipSc.style.display = 'none';
-      hintEl.textContent = 'Explain mode · hover anything, click the button to exit';
+      hintEl.textContent = 'Explain is on: point at anything. Click the button to stop.';
       tip.style.display = 'block';
       const tw = 250, th = 140;
       tip.style.left = Math.min(x + 18, W - tw - 10) + 'px';
@@ -1639,13 +1644,13 @@ shell.addEventListener('mousemove', e => {
     const b = fromX(x), v = fromY(y);
     const d = S.cloud.maha(b, v);
     document.getElementById('tipCo').innerHTML =
-      'β <span>' + b.toFixed(2) + '</span> · σ <span>' + Math.round(v * 100) + '%</span>';
+      'Market link <span>' + b.toFixed(2) + '</span> · swings <span>' + Math.round(v * 100) + '%</span>';
     document.getElementById('tipM').textContent =
-      '1d VaR95 at this vol = ' + (1.645 * v / Math.sqrt(252) * 100).toFixed(1) + '%. ' +
-      (S.cloud.fracBeyond(d) * 100).toFixed(1) + '% of simulated end-states drift farther.';
+      'A bad day here (1 in 20) loses about ' + (1.645 * v / Math.sqrt(252) * 100).toFixed(1) + '%. ' +
+      (S.cloud.fracBeyond(d) * 100).toFixed(1) + '% of runs end farther out.';
     tipSc.style.display = 'block';
     document.getElementById('tipSc').textContent = scenarioText(b, v);
-    hintEl.textContent = 'Stylized scenario reading, not a forecast';
+    hintEl.textContent = 'A what-if reading, not a forecast';
     tip.style.display = 'block';
     const tw = 250, th = 160;
     tip.style.left = Math.min(x + 18, W - tw - 10) + 'px';
@@ -1674,7 +1679,7 @@ shell.addEventListener('click', e => {
   });
   if (best >= 0) {
     S.selPair = best;
-    renderStandings(); renderDetail(); drawIntel();
+    renderStandings(); renderDetail(); drawIntel(); refreshReceipt();
   }
 });
 

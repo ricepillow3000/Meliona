@@ -306,6 +306,8 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - No panel covers another panel or the plot. Chips never cover tick labels. Every control can be clicked where painted. The plot is never too small to read. The canvas is never stretched.
   - Below 1000px the panels stack.
   - The HUD chips sit in a wrapping row at every width — "any breakpoint is a guess at a font's width". — John, 2026-10-19.
+- **The map speaks plain words, and Explain is six short entries.** The glossary is at most six entries under 110 words; no Ornstein, AR(1), Monte Carlo, VaR, T+30, expected shortfall, perimeter, leverage, Greek letters or "Sharpe" on the map or in the footnote's lead (the maths stays in its fold); "market link (beta)" and "yearly swings (volatility)" name the axes. — "you're gonna lose me in 10 more lines", John, 2026-12-04 — `test_the_maps_words_are_short_and_plain`, `test_every_short_form_on_the_map_is_in_its_glossary`.
+- **A pairing receipt fills the empty bottom-left once a run has played out.** Hidden at load and when a run starts, shown when the trails finish (at once under reduced motion), re-filled when another pair is picked, every figure from the payload, names escaped, "smaller" or "bigger" by the anchor effect's sign. Flat, hairline rows, a 200ms fade (none under reduced motion); on screen without scrolling at 1476/1488 x 820. — John, 2026-12-04 — `test_the_pairing_receipt_appears_when_the_run_ends_and_says_only_what_the_payload_says`, map_layout (receipt checks).
 - **The x-axis title rides the right end of its axis**; the bottom-left corner belongs to the identity chips.
 
 ## Drawers, tabs and other controls
