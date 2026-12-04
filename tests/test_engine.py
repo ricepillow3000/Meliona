@@ -6157,7 +6157,7 @@ def test_the_maps_words_are_short_and_plain():
         tp.fetch_prices = orig
     lead = re.sub(r"<details.*?</details>", "", pl["footnote"], flags=re.S).lower()
     assert not [t for t in _MAP_JARGON if t in lead], f"the footnote's lead is jargon: {lead}"
-    assert re.fullmatch(r"Live \u00b7 Yahoo daily closes \u00b7 \d+ days of history", pl["provenance"]), pl["provenance"]
+    assert re.fullmatch(r"Live \u00b7 Yahoo daily closes \u00b7 learned from \d+ days", pl["provenance"]), pl["provenance"]
 
 
 def test_the_pairing_receipt_appears_when_the_run_ends_and_says_only_what_the_payload_says():

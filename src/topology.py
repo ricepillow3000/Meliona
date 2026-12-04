@@ -160,7 +160,7 @@ def build_map_payload(returns: pd.DataFrame, weights: pd.Series,
         "days": days,
         "domain": domain,
         "live": True,
-        "provenance": f"Live · Yahoo daily closes · {cal['n_obs']} days of history",
+        "provenance": f"Live · Yahoo daily closes · learned from {cal['n_obs']} days",
         # John, 2026-11-09: "simplify this for non technical users". A
         # plain-words lead anyone can read; the full model statement, the
         # disclosure an interviewer checks, stays one click away.
