@@ -52,7 +52,6 @@ _configured = False
 
 
 SHAPES = {
-    "SUPPORT_PHONE": r"[0-9 ()+.-]{7,20}|off|none|0",
     "SITE_URL": r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?",
 }
 

@@ -12,7 +12,6 @@ so the engine speaks to any audience - not just one watchlist.
 """
 
 from pathlib import Path
-import re
 import html
 
 import numpy as np
@@ -70,12 +69,6 @@ def _ignore_clear_cache_request(self) -> None:
 AppSession._handle_clear_cache_request = _ignore_clear_cache_request
 
 # ---- Operations: kill switch, crash wire, session reference ----------------
-SUPPORT_PHONE = host_setting("SUPPORT_PHONE", "770-265-9930").strip()
-if SUPPORT_PHONE.lower() in {"off", "none", "0", ""}:
-    SUPPORT_PHONE = ""
-_digits = re.sub(r"\D", "", SUPPORT_PHONE)
-SUPPORT_TEL = f"+1{_digits}" if len(_digits) == 10 else (f"+{_digits}" if _digits else "")
-
 # What a visitor reads when Yahoo returns nothing for a preset basket. Those
 # names are known good, so the feed, not the spelling, is the likely cause.
 FEED_DOWN_MSG = ("Yahoo Finance returned no prices for this preset basket, so the "
@@ -96,7 +89,7 @@ if host_setting("MAINTENANCE").strip().lower() in {"1", "true", "yes", "on"}:
     st.write(host_setting("MAINTENANCE_NOTE")
              or "The engine is paused for maintenance. Please check back shortly.")
     st.markdown(f"Questions: [message John on LinkedIn]({LINKEDIN_URL}) or "
-                f"[open an issue on GitHub]({issue_url()})" + (f", or call {SUPPORT_PHONE}" if SUPPORT_PHONE else ""))
+                f"[open an issue on GitHub]({issue_url()})")
     st.stop()
 
 # Crash wire: attach the rotating log handler once, mint a per-session
@@ -2444,7 +2437,7 @@ st.markdown("""
     <div>Live end-of-day data: Yahoo Finance &middot; Educational analysis, not investment advice</div>
   </div>
   <div class="f-bar">
-    <div class="f-links">Support: <a href="__ISSUE__">Open an issue</a> &middot; <a href="__LINKEDIN__" target="_blank" rel="noopener noreferrer me">LinkedIn</a>__PHONE__
+    <div class="f-links">Support: <a href="__ISSUE__">Open an issue</a> &middot; <a href="__LINKEDIN__" target="_blank" rel="noopener noreferrer me">LinkedIn</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/PRIVACY.md">Privacy</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/TERMS.md">Terms</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/ACCESSIBILITY.md">Accessibility</a>
@@ -2459,7 +2452,6 @@ st.markdown("""
   </div>
 </div>
 """.replace("__MARKS__", profile_marks("f-mark")).replace("__ISSUE__", FEEDBACK_LINK)
-   .replace("__LINKEDIN__", LINKEDIN_URL).replace("__REF__", SESSION_REF).replace(
-    "__PHONE__", f' &middot; <a href="tel:{SUPPORT_TEL}">{SUPPORT_PHONE}</a>' if SUPPORT_PHONE else "")
+   .replace("__LINKEDIN__", LINKEDIN_URL).replace("__REF__", SESSION_REF)
    .replace("__NCRISES__", str(len(HISTORICAL_REGIMES))),
     unsafe_allow_html=True)

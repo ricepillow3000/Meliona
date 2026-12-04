@@ -2600,9 +2600,8 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
     """John, 2026-11-04: fix broken links, make the phone clickable,
     remove placeholder text. Every in-page link (#id) lands on an id the page
     renders, every link to this repository's files names a file that exists,
-    the support lines are LinkedIn and GitHub issue links, the phone a tel:
-    link in international form
-    (and can be hidden from the host), and no placeholder words reach a page."""
+    the support lines are LinkedIn and GitHub issue links (no phone since
+    2026-12-04), and no placeholder words reach a page."""
     import re
 
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -2623,11 +2622,6 @@ def test_every_link_on_the_page_goes_somewhere_and_no_placeholder_is_left():
             assert (root / h[len(repo):]).is_file(), f"link to a missing file: {h}"
     main = pages["main.py"]
     assert 'href="__ISSUE__"' in main and 'href="__LINKEDIN__"' in main, "the footer support links are gone"
-    assert 'href="tel:{SUPPORT_TEL}"' in main, "the footer phone is not tap-to-call"
-    default = re.search(r'host_setting\("SUPPORT_PHONE", "([^"]+)"\)', main).group(1)
-    digits = re.sub(r"\D", "", default)
-    assert len(digits) == 10 and f"+1{digits}" == "+17702659930", default
-    assert '{"off", "none", "0", ""}' in main, "the phone cannot be hidden from the host"
     banned = re.compile(r"lorem|ipsum|\bTODO\b|\bTBD\b|\bFIXME\b|coming soon|"
                         r"your name here|example\.com", re.I)
     for f in ("main.py", "hero.py", "public/404.html", "prototypes/war_room.html", "README.md",
@@ -6504,9 +6498,9 @@ def test_the_download_asks_again_only_for_a_dropped_name_and_only_with_budget():
 
 
 def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
-    """2026-11-13 audit: the phone and the site URL went from the host's
-    environment into HTML attributes and robots.txt as typed (2026-12-04: the
-    two e-mail settings left with the e-mail addresses). Only John's Railway account sets them, but a
+    """2026-11-13 audit: the site URL went from the host's environment into
+    HTML attributes and robots.txt as typed (2026-12-04: the e-mail and phone
+    settings left with the contact details). Only John's Railway account sets them, but a
     stray quote or newline would break the page or add robots rules. Each is
     checked against its shape when read; anything else is the default."""
     import os
@@ -6515,7 +6509,6 @@ def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
     import tools.public_files as pf
 
     cases = {
-        "SUPPORT_PHONE": ("(770) 265-9930", ["770<script>", "+1 770 265 9930\n<b>"]),
         "SITE_URL": ("https://meliona.example.com",
                      ["https://x.com\nDisallow: /", "http://x.com", "javascript:alert(1)",
                       'https://x.com/"><script>']),
@@ -6528,8 +6521,6 @@ def test_a_host_setting_that_is_not_its_shape_falls_back_to_the_default():
             for value in bad:
                 os.environ[f"MELIONA_{name}"] = value
                 assert host_setting(name, "DEFAULT") == "DEFAULT", f"{name} took {value!r}"
-        os.environ["MELIONA_SUPPORT_PHONE"] = "off"
-        assert host_setting("SUPPORT_PHONE", "DEFAULT") == "off", "the phone's off switch broke"
     finally:
         for k, v in saved.items():
             os.environ.pop(f"MELIONA_{k}", None)
@@ -8894,9 +8885,10 @@ def test_the_steady_name_is_called_the_anchor_never_the_cushion():
     assert "cushion" not in readme.lower()
 
 
-def test_no_email_address_and_no_mailto_in_any_tracked_text_file():
+def test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file():
     """John, 2026-12-04: people reach him through LinkedIn or a GitHub issue,
-    so no email address and no mail link may sit in the repo. The only
+    so no email address, no phone number, no mail link and no tap-to-call
+    link may sit in the repo. The only
     addresses allowed are git identities (the author's and Claude's noreply
     lines), which are not contact addresses, and @2x image names."""
     import re
@@ -8905,6 +8897,7 @@ def test_no_email_address_and_no_mailto_in_any_tracked_text_file():
     files = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True,
                            check=True).stdout.decode().split("\0")
     address = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+    phone = re.compile(r"\b770\D{0,2}265\D?9930\b")
     identity = re.compile(r"(?:users\.noreply\.github\.com|noreply@anthropic\.com|noreply@github\.com|\.(?:png|jpe?g|webp|avif|gif|svg))$")
     found = []
     for name in files:
@@ -8919,7 +8912,9 @@ def test_no_email_address_and_no_mailto_in_any_tracked_text_file():
             found += [f"{name}:{n} {a}" for a in address.findall(line) if not identity.search(a)]
             if "mail" "to:" in line.lower():
                 found.append(f"{name}:{n} mail link")
-    assert not found, "email contact is gone; found:\n" + "\n".join(found[:25])
+            if "tel" ":+" in line.lower() or phone.search(line):
+                found.append(f"{name}:{n} phone")
+    assert not found, "email and phone contact are gone; found:\n" + "\n".join(found[:25])
 
 
 def test_the_contact_block_is_two_buttons_and_no_form():

@@ -1,6 +1,6 @@
 # Support
 
-**[Message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/)** · **[Open an issue on GitHub](https://github.com/ricepillow3000/Meliona/issues/new)** · **Phone: [770-265-9930](tel:+17702659930)**
+**[Message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/)** · **[Open an issue on GitHub](https://github.com/ricepillow3000/Meliona/issues/new)**
 
 **Response time: John replies within 2 business days.** This is a student
 portfolio project run by one person, so that is a promise of effort, not a

@@ -359,12 +359,12 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - Two plain buttons, no form: "Message John on LinkedIn" (primary) and "Open an issue on GitHub". Flat, square, Georgia, the house's link-button look.
   - No email address and no mail link anywhere on the site or in the repo; the only addresses allowed are git identities. No thank-you page.
   - "John replies within 2 business days" stays under the heading.
-  - — "remove both email addresses everywhere", John, 2026-12-04 — `test_no_email_address_and_no_mailto_in_any_tracked_text_file`, `test_the_contact_block_is_two_buttons_and_no_form`, `test_the_contact_block_has_one_contact_heading_and_names_both_ways_in`.
+  - — "remove both email addresses everywhere" and "remove the phone number too", John, 2026-12-04 — `test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file`, `test_the_contact_block_is_two_buttons_and_no_form`, `test_the_contact_block_has_one_contact_heading_and_names_both_ways_in`.
 - **Footer:**
   - The deepest stone plinth under a 3px gold cap, run to the page's bottom edge.
   - An index read like an annual report's contents, not three identical cards (John, 2026-11-10).
   - Links to Privacy, Terms, Accessibility and "Source code on GitHub" in one row and one tone. — `test_the_footer_links_to_the_source_code`.
-  - Support is an "Open an issue" link (its title carries the session reference only) and a LinkedIn link, with the phone as `tel:`; no email.
+  - Support is an "Open an issue" link (its title carries the session reference only) and a LinkedIn link; no email and no phone (John, 2026-12-04).
   - The session reference is full size, in light ink.
   - Small light profile marks and the copyright.
   - No dead footer links. — craft_check.

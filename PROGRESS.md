@@ -1508,5 +1508,6 @@ two paid-vendor-dependent pieces remain explicit backlog items:
   on GitHub"; support lines (footer, maintenance page, beta banner, privacy
   panel) point to LinkedIn and a new-issue link whose title carries only the
   session reference. `MELIONA_SUPPORT_EMAIL` and `MELIONA_CONTACT_EMAIL` are
-  gone. Checks: `test_no_email_address_and_no_mailto_in_any_tracked_text_file`,
+  gone. The phone number and `MELIONA_SUPPORT_PHONE` went too, at John's
+  word. Checks: `test_no_email_address_phone_number_or_contact_link_in_any_tracked_text_file`,
   `test_the_contact_block_is_two_buttons_and_no_form`.
