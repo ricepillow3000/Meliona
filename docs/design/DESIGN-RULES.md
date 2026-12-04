@@ -364,7 +364,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - The deepest stone plinth under a 3px gold cap, run to the page's bottom edge.
   - An index read like an annual report's contents, not three identical cards (John, 2026-11-10).
   - Links to Privacy, Terms, Accessibility and "Source code on GitHub" in one row and one tone. — `test_the_footer_links_to_the_source_code`.
-  - Support is an "Open an issue" link (its title carries the session reference only) and a LinkedIn link; no email and no phone (John, 2026-12-04).
+  - Support is an "Open an issue" link (its title carries the session reference only) and a LinkedIn link; no email and no phone (John, 2026-12-04). The two contact buttons take the house focus ring, a 2px solid outline, never Streamlit's faint glow (craft_check `affordance`).
   - The session reference is full size, in light ink.
   - Small light profile marks and the copyright.
   - No dead footer links. — craft_check.

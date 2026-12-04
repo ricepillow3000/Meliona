@@ -1291,7 +1291,7 @@ body:has([data-testid="stStatusWidgetRunningIcon"])::after { content: "Updating\
 :root { --ring: #6A5030; }
 .showcase-row, .meliona-footer, .about-band { --ring: #C6A26B; }
 a.cta-btn:focus-visible, a.cta-link:focus-visible, .meliona-footer a.f-box:focus-visible,
-a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible {
+a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:focus-visible {
     outline: 2px solid var(--ring) !important; outline-offset: 3px !important;
     box-shadow: none !important; border-radius: 0 !important; }
 /* The page's scroller takes a Tab stop (Streamlit makes it focusable so the

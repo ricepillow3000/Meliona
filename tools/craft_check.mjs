@@ -236,19 +236,22 @@ ok(type.oklch >= 3, 'oklch: hover, focus and selection tints are mixed in OKLCH'
 ok(/viewport-fit=cover/.test(type.viewport), 'safe area: the viewport covers the notch', type.viewport);
 
 // focus ring
-await p.evaluate(() => document.querySelector('[data-testid="stMain"]').focus());
-const ring = await p.evaluate(async () => {
-  const btn = [...document.querySelectorAll('[data-testid="stMain"] button')].find(b => b.getBoundingClientRect().width > 40);
-  if (!btn) return null;
-  btn.scrollIntoView({ block: 'center' });
-  return true;
+const ring = await p.evaluate(() => {
+  const el = [...document.querySelectorAll('[data-testid="stMain"] button, .stLinkButton>a')]
+    .find(b => b.getBoundingClientRect().width > 40);
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center' });
+  el.focus();
+  return el.innerText.trim().slice(0, 40);
 });
 let ringOk = false;
-for (let i = 0; i < 40 && ring; i++) {
+if (ring) {
+  await p.keyboard.press('Shift+Tab');
   await p.keyboard.press('Tab');
-  const r = await p.evaluate(() => { const a = document.activeElement; if (!a || a === document.body) return null;
-    const cs = getComputedStyle(a); return { tag: a.tagName, w: parseFloat(cs.outlineWidth), s: cs.outlineStyle, sh: cs.boxShadow }; });
-  if (r && r.tag === 'BUTTON') { ringOk = (r.s !== 'none' && r.w >= 2) || /rgb/.test(r.sh); console.log(`      focus on a button: outline ${r.s} ${r.w}px`); break; }
+  const r = await p.evaluate(() => { const cs = getComputedStyle(document.activeElement);
+    return { w: parseFloat(cs.outlineWidth), s: cs.outlineStyle, txt: document.activeElement.innerText.trim().slice(0, 40) }; });
+  ringOk = r.txt === ring && r.s === 'solid' && r.w >= 2;
+  console.log(`      focus on "${r.txt}": outline ${r.s} ${r.w}px`);
 }
 ok(ringOk, 'affordance: a keyboard focus draws a visible ring');
 
