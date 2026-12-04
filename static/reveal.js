@@ -540,6 +540,10 @@
       el.parentElement.__mask = el;
       veiled.observe(el.parentElement);
     });
+    (root.matches(SKIP + ', ' + DEST) ? [root] : [].slice.call(root.querySelectorAll(SKIP + ', ' + DEST))).forEach(function (part) {
+      var tagged = part.closest('.reveal-item');
+      if (tagged) { unwatch(tagged); done(tagged); }
+    });
     var found = root.matches(ITEMS) ? [root] : [];
     found.push.apply(found, root.querySelectorAll(ITEMS));
     found.forEach(function (el) {

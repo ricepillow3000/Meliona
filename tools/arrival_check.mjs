@@ -120,6 +120,27 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     }
   });
 
+  for (const part of ['st-key-glide', 'the-book']) {
+    await p.evaluate(() => {
+      window.__late = document.createElement('div');
+      window.__late.setAttribute('data-testid', 'stElementContainer');
+      document.querySelector('[data-testid="stMain"] [data-testid="stVerticalBlock"]').appendChild(window.__late);
+    });
+    await p.waitForFunction(() => window.__late.classList.contains('reveal-item'));
+    const late = await p.evaluate(async part => {
+      const box = window.__late;
+      const inner = document.createElement('div');
+      if (part.startsWith('st-key')) inner.className = part; else inner.id = part;
+      box.appendChild(inner);
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const out = { tagged: box.classList.contains('reveal-item'), tf: getComputedStyle(box).transform };
+      box.remove();
+      return out;
+    }, part);
+    ok(`${tag} late: a container filled with ${part} after it was tagged never arrives`,
+      !late.tagged && late.tf === 'none', JSON.stringify(late));
+  }
+
   await p.mouse.move(w / 2, h / 2);
   const stuck = [];
   let stops = 0;

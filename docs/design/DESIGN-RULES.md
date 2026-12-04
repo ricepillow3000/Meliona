@@ -202,6 +202,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
 
 **Other motion**
 - **The crest's rings ripple only while hovered**, inner ring first, and settle at rest after the pointer leaves. Off under reduced motion.
+- **The hero and the button destinations never rise, even when Streamlit fills their slot late.** The block that holds them is untagged the moment they arrive in it (ME-43: on a cold load the hero sat 28px low, then slid up). — 2026-12-04 — `tools/arrival_check.mjs` ("late"), `test_blocks_reveal_on_arrival_on_the_gpu_and_never_hide_without_script`.
 - **Nothing on the map loops idly.** Every moving mark is data. — war_room.html header.
 - **Reduced motion:** every CSS animation and transition stops, and the JavaScript glide asks the setting itself and lands at once. — `test_the_glide_respects_reduced_motion`.
 - **Superseded motion history:**

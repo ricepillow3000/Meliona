@@ -4482,6 +4482,7 @@ def test_blocks_reveal_on_arrival_on_the_gpu_and_never_hide_without_script():
     dest = re.search(r"var DEST = '([^']+)'", js).group(1)
     for target in set(re.findall(r'href="(#[a-z-]+)"', main + hero)):
         assert target in dest, f"{target} is a glide destination but reveal.js could fade it"
+    assert "querySelectorAll(SKIP + ', ' + DEST)" in js and "unwatch(tagged); done(tagged);" in js
     # the head sets the hidden state before the first paint, and takes it off
     # if the script has not run by DOMContentLoaded
     head = pf.head_tags("https://example.test")
