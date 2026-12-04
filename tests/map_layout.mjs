@@ -141,7 +141,19 @@ for (const spec of widthArg.split(',')) {
       if (getComputedStyle(sideEl).position === 'absolute' && innerWidth >= 1476 && sideEl.scrollHeight > sideEl.clientHeight + 1)
         found.push(`receipt: the side panel needs scrolling (${sideEl.scrollHeight} of ${sideEl.clientHeight})`);
       const rows = [...document.querySelectorAll('.srow')];
-      if (rows.length > 1) { rows[rows.length - 1].click(); readReceipt(' (other pair)'); rows.find((r) => r.dataset.i === '0')?.click(); }
+      const sel = document.getElementById('selCal'), cal0 = sel.value;
+      for (const mood of [...sel.options].map((o) => o.value)) {
+        sel.value = mood; sel.dispatchEvent(new Event('change'));
+        for (const i of DEMO.pairs.keys()) {
+          document.querySelector(`.srow[data-i="${i}"]`).click();
+          readReceipt(` (${mood}, pair ${i + 1} of ${DEMO.pairs.length})`);
+          const d = document.getElementById('detail').innerText;
+          if (/NaN|undefined|Infinity/.test(d) || !d.includes(DEMO.pairs[i].an)) found.push(`detail (${mood}, pair ${i + 1}): ${d.slice(0, 60)}`);
+          if (/NaN|undefined|Infinity/.test(document.querySelector(panels.hud).innerText)) found.push(`hud (${mood}): not a number`);
+        }
+      }
+      sel.value = cal0; sel.dispatchEvent(new Event('change'));
+      document.querySelector('.srow[data-i="0"]')?.click();
     }
     // Explain opens the glossary under itself: it must appear on a click alone, in view, inside the
     // side panel, without pushing anything sideways (John, 2026-10-19: "a dead button")
