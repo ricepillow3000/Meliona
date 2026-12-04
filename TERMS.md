@@ -1,6 +1,6 @@
 # Terms of Use
 
-_Last updated: 2026-11-02. Contact: meleona.support@gmail.com_
+_Last updated: 2026-12-04. Contact: [GitHub issues](https://github.com/ricepillow3000/Meliona/issues) or [LinkedIn](https://www.linkedin.com/in/johnnguyen3000/)_
 
 ## What this is
 

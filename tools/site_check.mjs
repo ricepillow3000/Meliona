@@ -168,9 +168,9 @@ for (const [label, w, h] of [['desktop', 1440, 900], ['phone', 390, 844]]) {
   }
   // The footer renders at the end of the script run, after the headline.
   const contact = await page.waitForFunction(
-    () => /meleona\.support@gmail\.com/.test(document.body.textContent), null, { timeout: 120000 })
+    () => document.body.textContent.includes('Open an issue on GitHub'), null, { timeout: 120000 })
     .then(() => true, () => false);
-  ok(contact, `${label}: real support contact shown on the page`);
+  ok(contact, `${label}: the GitHub issue button shown on the page`);
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(sideways <= 1, `${label}: no sideways scroll (${sideways}px)`);
   if (label === 'desktop') {

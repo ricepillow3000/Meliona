@@ -27,7 +27,7 @@ One public Streamlit page, no accounts, so there is no admin: walk it as an anon
 | Data checks and audit trail | drawer "Where the numbers come from": Data Quality, Lineage & Audit tabs | PASS/WARN/FAIL report and the run's step list | tools/live_provenance.py, tools/demo_check.py |
 | Your data | "Clear this session's data" | session state and `?preset` cleared, shared cache kept | tests/test_engine.py (test_no_visitor_control_clears_the_shared_cache) |
 | John, story, FAQ | scroll to the close: About, "Why I built this", 5 questions | photos load, answers read, no advice or guarantee | tests/test_engine.py (test_johns_story_sits_beside_his_out_of_suit_photo_above_the_contact, test_the_faq_is_five_questions_a_reader_opens), tools/craft_check.mjs |
-| Contact form | `#contact`: name, Topic, Message, "Prepare my email" | a mailto is prepared, the thank-you state shows, nothing stored or sent | tests/test_engine.py (test_the_contact_form_prepares_an_email_and_keeps_nothing) |
+| Contact buttons | `#contact`: "Message John on LinkedIn", "Open an issue on GitHub" | two plain links out; no form, no email address | tests/test_engine.py (test_the_contact_block_is_two_buttons_and_no_form) |
 | Footer index | footer boxes (`.f-box`) | each lands on its section | tools/deep_scan.mjs, tools/site_check.mjs |
 | Phones and tablets | open every drawer and tab on 13 devices | no sideways scroll, no cut text, every control clickable | tools/device_check.mjs |
 | Security headers, kill switch | `MELIONA_MAINTENANCE=1` | maintenance page and no market call | tools/security_probe.py (headers); the kill switch: none found by name |

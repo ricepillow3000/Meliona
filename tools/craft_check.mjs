@@ -195,7 +195,7 @@ const type = await p.evaluate(() => {
     return { t: e.textContent.trim(), lines: tops.size };
   });
   // links in prose and the pointer on buttons
-  out.links = [...main.querySelectorAll('p a, .story-p a, .faq-a a, .about-bio a, .contact-sub a, .contact-note a')].filter(vis)
+  out.links = [...main.querySelectorAll('p a, .story-p a, .faq-a a, .about-bio a, .contact-sub a')].filter(vis)
     .map(a => ({ t: a.textContent.trim().slice(0, 30), u: /underline/.test(getComputedStyle(a).textDecorationLine) }));
   out.buttons = [...main.querySelectorAll('button, [role="tab"], summary, .cta-btn, .cta-link, a[href]')].filter(vis)
     .map(e => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30), c: getComputedStyle(e).cursor }))
@@ -377,7 +377,7 @@ ok(optim && optim.minStale >= 0.5, 'optimistic: the old numbers stay readable wh
 const bloat = await p.evaluate(() => {
   const main = document.querySelector('[data-testid="stMain"]'), out = [];
   main.querySelectorAll('[data-testid="stCaptionContainer"], li, [data-testid="stMarkdownContainer"] > p').forEach(e => {
-    if (e.closest('.story-section, .faq-section, .about-band, .book-text, .book-lede, .contact-note, .contact-sub')) return;
+    if (e.closest('.story-section, .faq-section, .about-band, .book-text, .book-lede, .contact-sub')) return;
     if (e.parentElement && e.parentElement.closest('li, [data-testid="stCaptionContainer"]')) return;
     const n = (e.textContent || '').trim().split(/\s+/).filter(Boolean).length;
     if (n > 45) out.push(`${n}w: ${(e.textContent || '').trim().slice(0, 60)}`);
@@ -396,7 +396,7 @@ const touch = await q.evaluate(() => {
   const small = [];
   main.querySelectorAll('button, [role="tab"], [role="button"], summary, a[href], input[type="checkbox"], input[type="radio"], [role="combobox"], [role="slider"], [data-testid="stTooltipHoverTarget"]').forEach(e => {
     const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') return;
-    if (e.closest('p, li, .story-p, .faq-a, .about-bio, .contact-sub, .contact-note, .caption, [data-testid="stCaptionContainer"]') && e.tagName === 'A') return;  // a link inside a sentence (WCAG 2.5.8 exception)
+    if (e.closest('p, li, .story-p, .faq-a, .about-bio, .contact-sub, .caption, [data-testid="stCaptionContainer"]') && e.tagName === 'A') return;
     // the control's own box, or the label/hit area that answers for it
     const hit = e.closest('label') || e;
     const h = hit.getBoundingClientRect();

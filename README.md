@@ -45,4 +45,4 @@ Then open http://localhost:8501. No Docker? Run `python -m pip install -r requir
 
 ## Say hi
 
-Questions or ideas? Email meleona.support@gmail.com. The fine print lives in [Privacy](PRIVACY.md), [Terms](TERMS.md) and [Accessibility](ACCESSIBILITY.md).
+Questions or ideas? [Message John on LinkedIn](https://www.linkedin.com/in/johnnguyen3000/) or [open an issue](https://github.com/ricepillow3000/Meliona/issues/new). The fine print lives in [Privacy](PRIVACY.md), [Terms](TERMS.md) and [Accessibility](ACCESSIBILITY.md).

@@ -28,7 +28,6 @@ Each `MELIONA_*` name is also read under its pre-2026-10-28 spelling
 | `MELIONA_MAINTENANCE` | unset | `1` serves the maintenance page and stops before any market-data call (section 1) |
 | `MELIONA_MAINTENANCE_NOTE` | unset | Optional line shown on the maintenance page |
 | `MELIONA_CHANNEL` | unset | `beta` shows the beta notice and the "report this session" link (section 5) |
-| `MELIONA_SUPPORT_EMAIL` | `meleona.support@gmail.com` | The contact address in the footer, the maintenance page and the privacy panel |
 | `MELIONA_SITE_URL` | the Railway production URL | Canonical URL, sitemap and link-preview tags written by `tools/public_files.py` at start |
 | `PORT` | set by Railway | The port `streamlit run serve.py` listens on |
 | `RAILWAY_GIT_COMMIT_SHA` | set by Railway | Stamped into `<meta name="meliona-build">`, which the Live audit on `main` checks |
@@ -40,8 +39,8 @@ Set an environment variable on the host - no redeploy, no code change:
     MELIONA_MAINTENANCE=1
     MELIONA_MAINTENANCE_NOTE=Back shortly - fixing a data feed issue.   (optional)
 
-The next page load serves the maintenance notice with the support address and
-stops before any market-data call. Unset it to bring the app back.
+The next page load serves the maintenance notice with the LinkedIn and GitHub
+issue links and stops before any market-data call. Unset it to bring the app back.
 
 Use it when the feed returns garbage, a bad deploy is live and a rollback is
 still minutes away, or an abuse problem needs to stop now.
@@ -203,8 +202,8 @@ stays free.
    put it on the resume.
 
 Set `MELIONA_CHANNEL=beta` on the preview and beta deploys: it shows a beta
-notice with a one-click "report this session" link whose subject already
-carries the session reference. Unset on production. After any deploy or
+notice with a one-click "report this session" link to a new GitHub issue
+whose title already carries the session reference. Unset on production. After any deploy or
 restore, run `python -m tools.warm_cache` so the first visitor is not paying
 for eleven cold fetches; `--drill` forces real fetches and prints the
 cold-refill time, which is this app's recovery-time objective.
@@ -230,39 +229,7 @@ five-minute reviewer path:
    numbers come from** -> **Lineage & Audit** for provenance, the run's audit
    trail, and the privacy panel with the session-clear control.
 6. Scroll to **About the builder** and **Contact**: the profile links open in
-   a new tab, and the form prepares an email without sending anything.
-
-## 6b. Support mailbox setup (do this before the link is public)
-
-Support runs on `meleona.support@gmail.com`, forwarded to the personal inbox.
-The mailbox keeps the name's earlier spelling: it was created before the project
-was renamed Meliona (2026-10-28), and a Gmail address cannot be renamed. To move
-to the correct spelling, create `meliona.support` with the steps below, set
-`MELIONA_SUPPORT_EMAIL` on the host (no redeploy), then change the default in
-`main.py` and the docs. Creating a Gmail account requires phone verification,
-so it is a manual step - five minutes, once:
-
-1. **Create it.** accounts.google.com -> create account -> "for my personal
-   use" -> username `meliona.support`. If that exact username is taken, pick
-   the next best (`meliona.risk.support`, `meliona.engine`) and set
-   `MELIONA_SUPPORT_EMAIL` on the host to the one you got - the footer,
-   maintenance page, feedback link and privacy panel all follow that variable.
-2. **Forward it to yourself.** In the new mailbox: Settings -> See all
-   settings -> Forwarding and POP/IMAP -> Add a forwarding address -> enter the
-   personal address -> Google emails a confirmation link to the personal inbox
-   -> click it -> back in the new mailbox select **Forward a copy of incoming
-   mail** and *keep Gmail's copy in the Inbox* (so nothing is lost if
-   forwarding is ever turned off).
-3. **Label it on arrival.** In the personal inbox: Settings -> Filters ->
-   Create filter -> To: `meleona.support@gmail.com` -> Apply label "Meliona
-   support". Support mail then lands sorted rather than mixed in.
-4. **Verify.** Send a test message to the project address from any other
-   account and confirm it arrives in the personal inbox under that label.
-   Do this before the public link goes out - a support address that bounces is
-   worse than none.
-
-If the address is ever retired, change `MELIONA_SUPPORT_EMAIL` on the host and
-keep forwarding for a month so nothing in flight is lost.
+   a new tab, and the two contact buttons open LinkedIn and a new GitHub issue.
 
 ## 6c. First deploy (Phase VI)
 
@@ -316,8 +283,7 @@ For a first deploy from scratch, the dashboard needs almost nothing:
 2. Variables -> add `MELIONA_CHANNEL=beta` and
    `STREAMLIT_SERVER_FILE_WATCHER_TYPE=none` (nothing edits source on the host,
    so the watcher is pure overhead and could restart the script under a
-   visitor). Add `MELIONA_SUPPORT_EMAIL` only if the mailbox username differs
-   from `meleona.support@gmail.com`. Leave `MELIONA_MAINTENANCE` unset (it is
+   visitor). Leave `MELIONA_MAINTENANCE` unset (it is
    the kill switch, section 1). The watcher setting is an env var rather than a
    line in `.streamlit/config.toml` on purpose: that file is shared with local
    development, where hot reload is wanted.
@@ -335,8 +301,7 @@ For a first deploy from scratch, the dashboard needs almost nothing:
 1. render.com -> New -> Web Service -> connect the repo.
 2. Runtime **Python 3**, Build `pip install -r requirements.txt`, Start
    `streamlit run main.py --server.port=$PORT --server.address=0.0.0.0`.
-3. Environment -> `MELIONA_CHANNEL=beta` (plus `MELIONA_SUPPORT_EMAIL` if
-   needed). Health check path: `/_stcore/health`.
+3. Environment -> `MELIONA_CHANNEL=beta`. Health check path: `/_stcore/health`.
 4. Free instances sleep when idle; the first hit after a sleep is slow and
    cold-fetches data. Warm it (below) before sharing the link with anyone.
 
@@ -391,8 +356,8 @@ To warm by hand (after a restore, or to time a cold refill):
     python -m tools.warm_cache --drill  # force real fetches, print the recovery time
 
 Then walk the page once: hero -> The Engine -> a crisis scenario -> Risk
-Topology -> Lineage & Audit, and confirm the footer shows the support address
-and a session reference. Trigger one deliberate error and confirm that
+Topology -> Lineage & Audit, and confirm the footer shows the issue and
+LinkedIn links and a session reference. Trigger one deliberate error and confirm that
 reference finds it in `logs/meliona.log` (section 3).
 
 ### Rolling back a bad deploy
@@ -421,24 +386,14 @@ If no deployment appears for the pushed commit, ship it by hand:
 `--from-source`) rebuilds the deployment that is already live - it will NOT
 pick up the revert. Render redeploys on push.
 
-## 7. Email deliverability (only once a custom domain exists)
+## 7. Email deliverability (only if the site ever sends mail)
 
-Support runs on a Gmail address today and the app **sends no email at all**, so
-SPF, DKIM and DMARC do not apply - there is no sending domain to authenticate.
-They matter the moment mail is sent from a domain you own
-(`support@yourdomain`). At that point, at the DNS provider:
-
-    ; SPF - authorise only the provider you actually send through
-    yourdomain.                    TXT  "v=spf1 include:_spf.google.com -all"
-
-    ; DKIM - publish the key your mail provider generates for you
-    google._domainkey.yourdomain.  TXT  "v=DKIM1; k=rsa; p=<public-key-from-provider>"
-
-    ; DMARC - monitor first, then tighten
-    _dmarc.yourdomain.             TXT  "v=DMARC1; p=none; rua=mailto:dmarc@yourdomain; adkim=s; aspf=s"
-
-Order that works: publish SPF and DKIM, run DMARC at `p=none` for a week or two
-and read the aggregate reports, then move to `p=quarantine` and finally
+The site publishes no email address and the app **sends no email at all**, so
+SPF, DKIM and DMARC do not apply: there is no sending domain to authenticate.
+People reach John on LinkedIn or in a GitHub issue. If mail is ever sent from a
+domain you own, publish SPF (authorise only the provider you send through) and
+DKIM (the key your provider generates) first, run DMARC at `p=none` for a week
+or two and read the aggregate reports, then move to `p=quarantine` and finally
 `p=reject`. Going straight to `reject` before the reports are clean is how
 legitimate mail gets silently dropped.
 

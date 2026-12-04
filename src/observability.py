@@ -51,12 +51,7 @@ _FORMAT = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
 _configured = False
 
 
-# settings that reach html, a mailto link or robots.txt: anything not shaped
-# like one is ignored, so a stray quote or newline can't break the page
-_EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"
 SHAPES = {
-    "SUPPORT_EMAIL": _EMAIL,
-    "CONTACT_EMAIL": _EMAIL,
     "SUPPORT_PHONE": r"[0-9 ()+.-]{7,20}|off|none|0",
     "SITE_URL": r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?",
 }

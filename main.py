@@ -37,10 +37,9 @@ from src.topology import build_map_payload, war_room_html
 from src.observability import (count_preset, count_session, host_setting, log_incident,
                                log_no_data, log_session_start, new_session_ref, setup_logging)
 from src.scenarios import HISTORICAL_REGIMES, replay_returns
-from hero import (N_PATHS, CONTACT_MAX, CONTACT_NAME_MAX, CONTACT_TOPICS, RESPONSE_TIME,
-                  RESPONSE_WINDOW, about_html, contact_mailto, crest_engraving, faq_html, story_html,
-                  hero_html, profile_marks, LINKEDIN_URL, PRIVACY_URL,
-                  CONTACT_EMAIL as _CONTACT_DEFAULT)
+from hero import (N_PATHS, ISSUE_BUTTON, LINKEDIN_BUTTON, about_html, contact_html, crest_engraving,
+                  faq_html, issue_url, story_html, hero_html, profile_marks,
+                  LINKEDIN_URL, PRIVACY_URL)
 from src.liquidity import (days_to_liquidate, liquidity_profile,
                            liquidity_adjusted_cvar)
 from src.grit import grit_scores, MIN_HISTORY_DAYS
@@ -71,23 +70,6 @@ def _ignore_clear_cache_request(self) -> None:
 AppSession._handle_clear_cache_request = _ignore_clear_cache_request
 
 # ---- Operations: kill switch, crash wire, session reference ----------------
-# SUPPORT_EMAIL is the one place the support address lives; the footer, the
-# maintenance page, the feedback link and the privacy panel all read it from
-# here. A project mailbox rather than a personal one: it is published on a
-# public page, so it will attract spam, and a dedicated address can be
-# forwarded, filtered or handed on without touching a personal inbox. (The
-# contact form is the exception, at John's choice: CONTACT_EMAIL below.)
-# MELIONA_SUPPORT_EMAIL overrides it per environment without a redeploy.
-SUPPORT_EMAIL = host_setting("SUPPORT_EMAIL", "meleona.support@gmail.com")
-# The contact form writes to John himself (hero.CONTACT_EMAIL, his personal
-# inbox, John 2026-11-05: "I'm more active there"); support mail - the
-# session reference, the maintenance page - stays on the project mailbox.
-# MELIONA_CONTACT_EMAIL overrides it per environment.
-CONTACT_EMAIL = host_setting("CONTACT_EMAIL", _CONTACT_DEFAULT)
-# John's support phone (2026-11-04), shown as a tap-to-call link beside the
-# email. It is published on a public page, so it will be scraped like the
-# email: MELIONA_SUPPORT_PHONE on the host replaces it, and "off" hides it,
-# both without a redeploy.
 SUPPORT_PHONE = host_setting("SUPPORT_PHONE", "770-265-9930").strip()
 if SUPPORT_PHONE.lower() in {"off", "none", "0", ""}:
     SUPPORT_PHONE = ""
@@ -113,7 +95,8 @@ if host_setting("MAINTENANCE").strip().lower() in {"1", "true", "yes", "on"}:
     st.title("Meliona is briefly offline")
     st.write(host_setting("MAINTENANCE_NOTE")
              or "The engine is paused for maintenance. Please check back shortly.")
-    st.caption(f"Questions: {SUPPORT_EMAIL}" + (f" or {SUPPORT_PHONE}" if SUPPORT_PHONE else ""))
+    st.markdown(f"Questions: [message John on LinkedIn]({LINKEDIN_URL}) or "
+                f"[open an issue on GitHub]({issue_url()})" + (f", or call {SUPPORT_PHONE}" if SUPPORT_PHONE else ""))
     st.stop()
 
 # Crash wire: attach the rotating log handler once, mint a per-session
@@ -152,18 +135,14 @@ def _md_plain(text: str) -> str:
     import re as _re
     return _re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
 
-# One prefilled mailto, reused by the beta banner and the privacy panel: the
-# subject already carries the session reference, so a report arrives with the
-# one thing that makes it diagnosable (see RUNBOOK.md section 3).
-FEEDBACK_LINK = (f"mailto:{SUPPORT_EMAIL}?subject=Meliona%20feedback%20"
-                 f"%E2%80%93%20session%20{SESSION_REF}")
+FEEDBACK_LINK = issue_url(SESSION_REF)
 
 if RELEASE_CHANNEL == "beta":
     st.info(
         f"Beta: a pre-release deployment. Features and numbers may change, and "
         f"the data is end-of-day, never real-time. Found something wrong? "
-        f"[Email this session]({FEEDBACK_LINK}); its reference, {SESSION_REF}, "
-        f"is already in the subject line.",
+        f"[Report this session on GitHub]({FEEDBACK_LINK}); its reference, {SESSION_REF}, "
+        f"is already in the title.",
         icon=":material/science:",
     )
 
@@ -2411,9 +2390,8 @@ with tab_lineage:
         f"tab.\n\nThis session's random reference, {SESSION_REF}, tags the server's short error "
         "logs and is not linked to you. The server's price files are public market "
         f"data ([privacy note]({PRIVACY_URL})).\n\n"
-        f"To have those log lines purged early, email [{SUPPORT_EMAIL}](mailto:"
-        f"{SUPPORT_EMAIL}) and quote {SESSION_REF}, or [report this session]"
-        f"({FEEDBACK_LINK}) with the reference filled in."
+        f"To have those log lines purged early, [open an issue on GitHub]({FEEDBACK_LINK}) "
+        f"or [message John on LinkedIn]({LINKEDIN_URL}), quoting {SESSION_REF}."
     )
     if st.button("Clear this session's data", key="wipe_session"):
         # Deliberately session-scoped: it clears what THIS browser holds. It
@@ -2439,87 +2417,13 @@ st.markdown(about_html(), unsafe_allow_html=True)
 st.markdown(story_html(), unsafe_allow_html=True)    # why Meliona exists, in John's words
 st.markdown(faq_html(), unsafe_allow_html=True)
 
-# Contact. There is no mail server and no database, so nothing is sent from
-# here: the form checks the words, then prepares an email the visitor sends
-# from their own app (hero.contact_mailto). Their text is held only while this
-# visit lasts, is never printed into the page, never logged, never stored.
-st.markdown(
-    '<div class="contact-head" id="contact"><div class="kicker">Write to John</div>'
-    # a heading by role, not an <h2>: Streamlit gives every markdown heading
-    # an id made from its text, and "contact" would be this section's own id
-    # a second time (one element per id: tools/device_check.mjs)
-    '<div class="showcase-title" role="heading" aria-level="2">A question, a role, or a number that looks wrong</div><div class="ar-rule"></div>'
-    f'<p class="contact-sub">{RESPONSE_TIME} Write your message here and it opens '
-    'as an email in your own email app.</p></div>',
-    unsafe_allow_html=True)
-_contact_slot = st.container(key="contact_zone")
-with _contact_slot:
-    if st.session_state.get("_contact_mail"):
-        # The thank-you state: one step is left, and it is the visitor's own.
-        st.markdown(
-            '<div class="thanks-card" role="status"><div class="thanks-t">Thank you</div>'
-            '<p class="thanks-p">Your email is ready. Open your email app with the button '
-            'below and press send. Nothing has left this page yet, and nothing you wrote '
-            'is kept.</p>'
-            '<div class="thanks-row"><span>Response time</span>'
-            f'<b>{RESPONSE_WINDOW}</b></div>'
-            '<div class="thanks-row"><span>Your session reference</span>'
-            f'<b>{SESSION_REF}</b></div>'
-            f'<div class="thanks-row"><span>Or write to John</span><b><a href="mailto:{CONTACT_EMAIL}">'
-            f'{CONTACT_EMAIL}</a></b></div>'
-            f'<div class="thanks-row"><span>Meliona support</span><b><a href="mailto:{SUPPORT_EMAIL}">'
-            f'{SUPPORT_EMAIL}</a></b></div>'
-            '<div class="thanks-row"><span>Or message John</span><b><a href="'
-            f'{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer me">on LinkedIn</a></b></div>'
-            '</div>',
-            unsafe_allow_html=True)
-        _ty1, _ty2 = st.columns([1, 1], width=720)
-        with _ty1:
-            st.link_button("Open your email app", st.session_state["_contact_mail"],
-                           type="primary", width="stretch")
-        with _ty2:
-            if st.button("Write another message", key="contact_again", width="stretch"):
-                st.session_state.pop("_contact_mail", None)
-                st.rerun()
-        st.markdown('<p class="thanks-keep">Want the reply details for later? Keep '
-                    '<a href="/thanks.html" target="_blank" rel="noopener">a page you can '
-                    'bookmark</a>.</p>', unsafe_allow_html=True)
-    else:
-        _form_col, _aside_col = st.columns([3, 2], gap="large")
-        with _form_col:
-            with st.form("contact_form", clear_on_submit=False, border=False):
-                _c_name = st.text_input("Your name (optional)", max_chars=CONTACT_NAME_MAX,
-                                        key="contact_name", autocomplete="name")
-                _c_topic = st.selectbox("Topic", CONTACT_TOPICS, key="contact_topic")
-                _c_msg = st.text_area("Message", max_chars=CONTACT_MAX, height=160,
-                                      key="contact_message",
-                                      placeholder="What would you like to say?")
-                _c_go = st.form_submit_button("Prepare my email", type="primary",
-                                              key="contact_send")
-            if _c_go:
-                _mail, _why = contact_mailto(CONTACT_EMAIL, _c_name, _c_topic, _c_msg, SESSION_REF)
-                if _why:
-                    st.error(_why, icon=":material/error:")
-                else:
-                    st.session_state["_contact_mail"] = _mail
-                    st.rerun()
-        with _aside_col:
-            st.markdown(
-                '<div class="contact-aside"><div class="thanks-row"><span>Response time</span>'
-                f'<b>{RESPONSE_WINDOW}</b></div>'
-                # Both addresses, each with its job (John, 2026-11-05): his
-                # own for writing to him, the project's for the site itself.
-                f'<div class="thanks-row"><span>Email John</span><b><a href="mailto:{CONTACT_EMAIL}">'
-                f'{CONTACT_EMAIL}</a></b></div>'
-                f'<div class="thanks-row"><span>Meliona support</span><b><a href="mailto:{SUPPORT_EMAIL}">'
-                f'{SUPPORT_EMAIL}</a></b></div>'
-                '<div class="thanks-row"><span>LinkedIn</span><b><a href="'
-                f'{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer me">Message John</a>'
-                '</b></div>'
-                '<p class="contact-note">Nothing is sent from this page. The button opens an '
-                'email in your own app with your words filled in. '
-                f'The limit is {CONTACT_MAX:,} characters.</p></div>',
-                unsafe_allow_html=True)
+st.markdown(contact_html(), unsafe_allow_html=True)
+with st.container(key="contact_zone"):
+    _b1, _b2 = st.columns([1, 1], width=720)
+    with _b1:
+        st.link_button(LINKEDIN_BUTTON, LINKEDIN_URL, type="primary", width="stretch")
+    with _b2:
+        st.link_button(ISSUE_BUTTON, issue_url(), width="stretch")
 
 # ---- Closing band: three links onward, then copyright, support, accessibility ----
 st.markdown("""
@@ -2540,22 +2444,22 @@ st.markdown("""
     <div>Live end-of-day data: Yahoo Finance &middot; Educational analysis, not investment advice</div>
   </div>
   <div class="f-bar">
-    <div class="f-links">Support: <a href="mailto:__SUPPORT__?subject=Meliona%20%E2%80%93%20session%20__REF__">__SUPPORT__</a>__PHONE__
+    <div class="f-links">Support: <a href="__ISSUE__">Open an issue</a> &middot; <a href="__LINKEDIN__" target="_blank" rel="noopener noreferrer me">LinkedIn</a>__PHONE__
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/PRIVACY.md">Privacy</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/TERMS.md">Terms</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona/blob/main/ACCESSIBILITY.md">Accessibility</a>
       &middot; <a href="https://github.com/ricepillow3000/Meliona">Source code on GitHub</a></div>
-    <div>No accounts &middot; no tracking &middot; session reference <span class="f-ref">__REF__</span> (quote it when you write in)</div>
+    <div>No accounts &middot; no tracking &middot; session reference <span class="f-ref">__REF__</span> (quote it when you report a problem)</div>
   </div>
   <div class="f-bar">
     <div>Built for WCAG 2.2 AA. The map and the charts come with their numbers in text.
       Known gaps are listed in the accessibility statement.</div>
-    <div>Hit a barrier? Email <a href="mailto:__SUPPORT__?subject=Meliona%20accessibility%20%E2%80%93%20session%20__REF__">__SUPPORT__</a>
+    <div>Hit a barrier? <a href="__ISSUE__">Open an issue on GitHub</a>
       with the reference above. A barrier is fixed as a defect.</div>
   </div>
 </div>
-""".replace("__MARKS__", profile_marks("f-mark")).replace("__SUPPORT__", SUPPORT_EMAIL)
-   .replace("__REF__", SESSION_REF).replace(
+""".replace("__MARKS__", profile_marks("f-mark")).replace("__ISSUE__", FEEDBACK_LINK)
+   .replace("__LINKEDIN__", LINKEDIN_URL).replace("__REF__", SESSION_REF).replace(
     "__PHONE__", f' &middot; <a href="tel:{SUPPORT_TEL}">{SUPPORT_PHONE}</a>' if SUPPORT_PHONE else "")
    .replace("__NCRISES__", str(len(HISTORICAL_REGIMES))),
     unsafe_allow_html=True)
