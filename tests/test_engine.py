@@ -5158,7 +5158,7 @@ def test_a_setting_that_loses_more_than_the_book_in_a_day_is_refused_in_words():
         at.run()
         assert not at.exception, [e.message for e in at.exception]
         warns = " ".join(w.value for w in at.warning)
-        assert "more than everything it holds" in warns, warns
+        assert "more than the whole book" in warns, warns
         assert not any('class="verdict-box"' in m.value for m in at.markdown)
         next(s for s in at.slider if s.label == "Extra turbulence (%)").set_value(0)
         at.run()
@@ -5180,7 +5180,7 @@ def test_liquidity_adjustment_never_turns_a_tail_gain_into_a_bigger_gain():
     assert liquidity_adjusted_cvar(0.20, 60.0)["lvar"] > 0.20   # losses still widen
 
     src = (pathlib.Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
-    guarded = {"(the tail) widens to ": False}
+    guarded = {"the bad-year loss widens to ": False}
     for node in ast.walk(ast.parse(src)):
         if not isinstance(node, ast.If):
             continue
@@ -5441,15 +5441,15 @@ def test_sharpe_does_not_move_with_the_vol_target_slider():
     at, restore = _offline_app()
     try:
         def sharpe():
-            return [m.value for m in at.metric if m.label == "Sharpe ratio"][0]
+            return [m.value for m in at.metric if m.label == "Return for the risk (Sharpe ratio)"][0]
         plain = sharpe()
         [c for c in at.checkbox if c.label == "Aim for a set level of yearly swings"][0].check().run()
         for tv in (5, 10, 30):
             [s for s in at.slider if s.label == "Yearly swings to aim for (%)"][0].set_value(tv).run()
             assert sharpe() == plain, (
                 f"Sharpe {sharpe()} at a {tv}% vol target vs {plain} unlevered")
-        cap = " ".join(c.value for c in at.caption if c.value.startswith("Sharpe ="))
-        assert "unlevered" in cap, f"Sharpe caption does not say what it is on: {cap}"
+        cap = " ".join(c.value for c in at.caption if c.value.startswith("Return for the risk (Sharpe ratio) ="))
+        assert "before the swings target" in cap, f"Sharpe caption does not say what it is on: {cap}"
     finally:
         restore()
 
@@ -5479,7 +5479,7 @@ def test_an_offline_boot_never_reads_what_a_live_boot_left_in_the_cache():
     at, restore = _offline_app()
     try:
         data = [c.value for c in at.caption if c.value.startswith("Data: ")]
-        rate = " ".join(c.value for c in at.caption if c.value.startswith("Sharpe ="))
+        rate = " ".join(c.value for c in at.caption if c.value.startswith("Return for the risk (Sharpe ratio) ="))
         assert data and "through 2026-10-14" in data[0], f"prices from the earlier boot: {data}"
         assert "Risk-free rate: 4.50%" in rate, f"T-bill rate from the earlier boot: {rate}"
     finally:
@@ -6334,7 +6334,7 @@ def _crisis_pages():
 
 
 def _verdict(text):
-    hits = [t for t in text if "1-year CVaR (95%)" in t]
+    hits = [t for t in text if "1-year CVaR, 95%" in t]
     assert len(hits) == 1, hits
     return hits[0]
 
@@ -6372,9 +6372,9 @@ def test_the_crisis_verdict_names_the_engine_that_made_it():
     pages = _crisis_pages()
     boot, jump = _verdict(pages["bootstrap"]), _verdict(pages["jump"])
     assert "Replaying the actual returns of COVID-19 crash (2020)" in boot, boot
-    assert "resampled into a year" in boot, boot
+    assert "Each simulated year is redrawn from those days" in boot, boot
     assert "Replaying" not in jump and "replay" not in jump.lower(), jump
-    assert "calibrated to the actual returns of COVID-19 crash (2020)" in jump, jump
+    assert "fitted to the actual returns of COVID-19 crash (2020)" in jump and "runs for a year" in jump, jump
     cap = [t for t in pages["jump"] if "actual market returns from" in t]
     assert cap and not cap[0].startswith("Replaying"), cap
     assert any(t.startswith("Replaying actual market returns from")
@@ -6387,7 +6387,7 @@ def test_the_jump_diffusion_caption_states_its_method_not_a_result():
     caption and the engine help describe what the model does, not how its
     answer compares."""
     pages = _crisis_pages()
-    jd = [t for t in pages["jump"] if t.startswith("Merton jump-diffusion:")]
+    jd = [t for t in pages["jump"] if t.startswith("Jump model (Merton jump-diffusion):")]
     assert jd, "jump-diffusion caption missing"
     for said in (jd[0], pages["engine_help"]):
         for claim in ("fatter", "more honest"):
@@ -6418,9 +6418,9 @@ def test_the_headline_unwind_names_its_book_size_and_participation():
     Book lets the visitor pick another size."""
     from src.narrative import DEFAULT_PARTICIPATION
     v = _verdict(_offline_page("thin volume", adv=5e4)["text"])
-    assert "(the tail) widens to" in v, f"thin volume did not widen the tail: {v}"
+    assert "the bad-year loss widens to" in v, f"thin volume did not widen the tail: {v}"
     assert "$1,000,000 book" in v, v
-    assert f"{DEFAULT_PARTICIPATION:.0%} of each name's average daily dollar volume" in v, v
+    assert f"trading at most {DEFAULT_PARTICIPATION:.0%} of each name's average daily trading" in v, v
 
 
 def test_a_median_that_can_be_negative_is_called_a_return_not_a_gain():
@@ -6452,7 +6452,7 @@ def test_the_page_points_only_to_controls_that_exist():
         assert named in drawers, f"the page points to a '{named}' drawer that does not exist: {drawers}"
     # the risk-contribution caption names the Allocation drawer's control
     # (2026-11-05, ME-28 copy pass: the drawer is "Weights: how the money is split")
-    assert "Weights" in drawers and "switch Weights to Risk parity" in text, drawers
+    assert "Weights" in drawers and "switch Weights to Equal risk (risk parity)" in text, drawers
 
 
 # --- ME-09 (2026-10-22): data-quality holes ---
@@ -7079,7 +7079,7 @@ def test_the_contact_form_writes_to_john_and_linkedin_is_the_second_way():
     assert "Computer Information Systems" in hero.PERSON_ROLE and "AI & Analytics" in hero.ABOUT_BIO
     # John, 2026-11-09: his own words, first person, passionate about building
     # tools with AI and still corporate - no promise, no advice
-    assert hero.ABOUT_BIO.startswith("Hello! I am John") and "Building tools with AI" in hero.ABOUT_BIO
+    assert hero.ABOUT_BIO.startswith("I am a Computer Information Systems student") and "building tools with AI" in hero.ABOUT_BIO
     assert "check every number" in hero.ABOUT_BIO and "what I got wrong" in hero.ABOUT_BIO
     assert not any(w in hero.ABOUT_BIO.lower() for w in ("guarantee", "should buy", "will make", "!!"))
     assert "&amp; Analytics" in hero.about_html(), "the bio's ampersand is escaped in the page"
@@ -7785,7 +7785,7 @@ def test_the_page_is_confident_and_says_it_can_be_wrong():
     # confident: John's own lines stay (2026-11-13)
     assert "every number is computed" in orient.lower() and "check every number" in hero.ABOUT_BIO
     assert hero.RESPONSE_TIME == "John replies within 2 business days."
-    assert "a barrier is fixed as a defect" in main
+    assert "a barrier is fixed as a defect" in main.lower()
     # humble: the cons are said out loud
     for name, text in (("the FAQ", faq), ("the story", story)):
         assert "wrong" in text.lower(), f"{name} must say the numbers can be wrong"
@@ -7993,6 +7993,173 @@ def test_every_caption_says_its_one_thing_in_45_words_offline():
     finally:
         restore()
     assert not long, [f"{len(c.split())}w: {c[:60]}" for c in long]
+
+
+
+_SPECIALIST_FOLD = "Where the numbers come from"
+_JARGON = ("CVaR", "VaR", "Monte Carlo", "bootstrap", "Ledoit-Wolf", "EWMA", "jump-diffusion",
+           "Kupiec", "Christoffersen", "covariance", r"eigen\w*", "quantile", "kurtosis",
+           "annualized", "Sharpe", "beta", "volatility", "drawdown", "standard deviations?")
+_JARGON_RE = None
+
+
+def _prose_pieces(text):
+    """Visible words of a markdown block, one piece per paragraph, list item or
+    heading: the markup, styles, drawings and scripts are not words."""
+    import html as _h
+    import re
+    text = re.sub(r"<(style|script|svg)\b.*?</\1\s*>|<!--.*?-->", "", text, flags=re.S | re.I)
+    text = re.sub(r"<span[^>]*display:\s*block[^>]*>|<br\s*/?>|</(div|p|li|h\d|summary|ol|ul|details|figure|figcaption|span)>",
+                  "\n", text, flags=re.I)
+    text = _h.unescape(re.sub(r"<[^>]+>", "", text))
+    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+
+def _walk_page(node, fold=False):
+    for el in getattr(node, "children", {}).values():
+        inside = fold or (el.type == "expander" and str(el.label).startswith(_SPECIALIST_FOLD))
+        yield el, inside
+        yield from _walk_page(el, inside)
+
+
+def _page_texts_in(at):
+    """(kind, text, in a specialist fold) for every word the offline page shows."""
+    out = []
+    for el, inside in _walk_page(at.main):
+        if el.type in ("markdown", "caption", "warning", "info", "error", "success"):
+            kind = "caption" if el.type == "caption" else "prose"
+            out += [(kind, p, inside) for p in _prose_pieces(el.value)]
+        else:
+            for part in (getattr(el, "label", None), getattr(el, "help", None)):
+                if isinstance(part, str) and part:
+                    out.append(("label", part, inside))
+            if el.type in ("radio", "selectbox"):
+                out += [("label", str(o), inside) for o in el.options]
+    return out
+
+
+_PAGE_TEXTS = []
+
+
+def _page_texts():
+    """The page's words in the states that print different sentences: the
+    start, a stressed crisis replay on the jump model with the panic view and
+    risk parity, and a bearish book with a shock."""
+    if _PAGE_TEXTS:
+        return _PAGE_TEXTS
+    from src.scenarios import HISTORICAL_REGIMES
+    def pick(at, kind, label):
+        return next(w for w in getattr(at, kind) if w.label == label)
+    seen = set()
+    for state in ("start", "replay", "short"):
+        at, restore = _offline_app()
+        try:
+            if state == "replay":
+                pick(at, "selectbox", "How the names move together").select("EWMA")
+                pick(at, "radio", "Weighting").set_value("Risk parity")
+                pick(at, "checkbox", "Aim for a set level of yearly swings").check()
+                pick(at, "radio", "How bad years are simulated").set_value("Jump-diffusion (Merton)")
+                pick(at, "selectbox", "Scenario").select(next(iter(HISTORICAL_REGIMES)))
+                at.run()
+            elif state == "short":
+                pick(at, "radio", "Which side of the trade are you on?").set_value("Bearish: short the book")
+                pick(at, "slider", "Market fall over the year (%)").set_value(-20)
+                at.run()
+            assert not at.exception, [e.value for e in at.exception]
+            for row in _page_texts_in(at):
+                if row not in seen:
+                    seen.add(row)
+                    _PAGE_TEXTS.append(row)
+        finally:
+            restore()
+    return _PAGE_TEXTS
+
+
+def test_every_paragraph_and_caption_stays_short_in_plain_words():
+    """John, 2026-12-04: "easy to understand and short". A caption or a paragraph
+    of visitor prose is 30 words or fewer; a fold for specialists may run to 45."""
+    long = [f"{len(t.split())}w: {t[:70]}" for kind, t, fold in _page_texts()
+            if kind in ("caption", "prose") and len(t.split()) > (45 if fold else 30)]
+    assert not long, f"{len(long)} too long:\n" + "\n".join(long)
+
+
+def _jargon_outside_brackets(text):
+    """Jargon words left once everything inside brackets is set aside: the
+    method's name may follow its plain words in brackets, nowhere else."""
+    import re
+    global _JARGON_RE
+    if _JARGON_RE is None:
+        _JARGON_RE = re.compile(r"(?<![\w-])(" + "|".join(_JARGON) + r")(?![\w-])", re.I)
+    bare = text
+    while True:
+        shorter = re.sub(r"\([^()]*\)", " ", bare)
+        if shorter == bare:
+            break
+        bare = shorter
+    return [m.group(0) for m in _JARGON_RE.finditer(bare)]
+
+
+def test_jargon_stays_in_brackets_after_its_plain_words():
+    """John, 2026-12-04: non-technical words. A method's name (CVaR, Monte Carlo,
+    Ledoit-Wolf, Sharpe and the rest of the list) is printed only inside
+    brackets after the plain words, or inside the fold for specialists."""
+    import hero
+    from src import narrative
+    seen = [(t, "page") for kind, t, fold in _page_texts() if not fold]
+    seen += [(s, "narrative") for s in narrative.SENTENCES.values()]
+    seen += [(t, "hero") for t in (hero.HERO_SUB, hero.ABOUT_BIO, hero.STORY_TITLE, hero.STORY_QUOTE, *hero.STORY,
+                                   *(x for qa in hero.FAQS for x in qa))]
+    bad = [f"{where}: {hits} in {t[:80]}" for t, where in seen if (hits := _jargon_outside_brackets(t))]
+    assert not bad, f"{len(bad)} lines:\n" + "\n".join(bad)
+
+
+_DASH = None
+
+
+def _dash_in(text):
+    """An em dash, an en dash or a spaced hyphen standing in for one."""
+    import re
+    global _DASH
+    if _DASH is None:
+        _DASH = re.compile(r"[—–]|&mdash;|&ndash;|&#821[12];|&#x201[34];|[  ]-[  ]")
+    return _DASH.search(text)
+
+
+def _visible_strings(path):
+    """The string literals of a Python file that a visitor can read: not
+    docstrings, and not the page's scripts."""
+    import ast
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    skip = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)) and n.body \
+                and isinstance(n.body[0], ast.Expr) and isinstance(getattr(n.body[0], "value", None), ast.Constant):
+            skip.add(id(n.body[0].value))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip:
+            if "function" in n.value or "window.parent" in n.value:
+                continue
+            yield from _prose_pieces(n.value)
+
+
+def test_no_dash_stands_in_for_a_comma_or_a_colon_in_any_visible_word():
+    """John, 2026-12-04: no em dashes. Not in main.py, hero.py or the Book's
+    sentences, not on the page as it renders, not in the standalone pages or
+    the notices dock.js shows."""
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bad = []
+    for name in ("main.py", "hero.py", "src/narrative.py"):
+        bad += [f"{name}: {s[:70]!r}" for s in _visible_strings(root / name) if _dash_in(s)]
+    for page in sorted((root / "public").glob("*.html")):
+        text = re.sub(r"<(style|script)\b.*?</\1>", "", page.read_text(encoding="utf-8"), flags=re.S)
+        bad += [f"{page.name}: {line.strip()[:70]!r}" for line in re.sub(r"<[^>]+>", "\n", text).splitlines()
+                if _dash_in(line)]
+        bad += [f"{page.name} title" for t in re.findall(r"<title>(.*?)</title>", text) if _dash_in(t)]
+    dock = (root / "static" / "dock.js").read_text(encoding="utf-8")
+    bad += [f"dock.js: {q[:70]!r}" for q in re.findall(r"'([^'\n]*)'", dock) if _dash_in(q)]
+    bad += [f"rendered: {t[:70]!r}" for _k, t, _f in _page_texts() if _dash_in(t)]
+    assert not bad, f"{len(bad)} found:\n" + "\n".join(bad)
 
 
 def test_the_books_figure_column_repeats_only_its_sentence():
@@ -8839,8 +9006,54 @@ def test_ewma_is_spelled_out_in_plain_words_wherever_it_shows():
     assert plain in help_txt.lower(), "the help tip must say what EWMA does"
     cov_plain = re.search(r'"EWMA": ("Recent[^)]*?),\n\s*}', src, re.S)
     assert cov_plain and plain in cov_plain.group(1).lower(), "the line under the choice"
-    panic = src[src.index("Panic view: "):][:300]
-    assert panic.startswith("Panic view: EWMA means ") and plain in panic.lower()
+    panic = src[src.index("Panic view (EWMA): "):][:300]
+    assert panic.startswith("Panic view (EWMA): recent days count most") and plain in panic.lower()
+
+
+def test_the_review_round_of_2026_12_04_keeps_what_the_plain_words_had_dropped():
+    """Review of ME-39: plain words must not change what a sentence says. The short
+    sketch's anchor tends to rise WITH the shorted name (src/pairing.py), the
+    jump-model caption is not about real past days, the fees line still names
+    forced buy-backs, the Book and the Grit Zone still treat the stocks as owned,
+    grit still counts gain years and ranks names against each other, the Sharpe
+    name and the EWMA wording are one wording each."""
+    import hero
+    rows = [t for _k, t, _f in _page_texts()]
+    joined = " ".join(rows)
+    assert any("The wide block is a stock you own that tends to rise with it." in t for t in rows)
+    assert not any("steady stock you own" in t for t in rows)
+    assert "The ratio and the two figures beside it read the real past days." in joined
+    assert "the other at the high before the fall, inside the crisis dates" in joined
+    assert "Fees, borrowing costs and forced buy-backs are not included" in joined
+    assert joined.count("forced buy-backs") >= 2
+    assert "The Book and the Grit Zone still treat the stocks as owned." in joined
+    assert "stay as they were" not in joined
+    grit = dict(hero.FAQS)["What is grit?"].lower()
+    assert "gain" in grit and "crashes" in grit and "rank your names against each other" in grit
+    assert not any("Return per unit of swing" in t for t in rows)
+    assert any(t.startswith("Panic view (EWMA): recent days count most, older days fade out") for t in rows)
+    said = [t for t in rows if "recent days count most" in t.lower()]
+    assert len(said) >= 3 and all("recent days count most, older days fade out" in t.lower() for t in said), said
+
+
+def test_no_visitor_paragraph_is_a_single_short_sentence():
+    """Review of ME-39: a paragraph of one short sentence is a rulebook tell. Each
+    one joins its neighbour: a story paragraph or FAQ answer of one sentence under
+    16 words, a <p> in main.py of one sentence under 10 words."""
+    import ast
+    import re
+    import hero
+    root = pathlib.Path(__file__).resolve().parent.parent
+
+    def lone(text, limit):
+        sentences = [s for s in re.split(r"(?<=[.?!])\s+", text.strip()) if s]
+        return len(sentences) == 1 and len(text.split()) < limit
+
+    bad = [t for t in (*hero.STORY, *(a for _q, a in hero.FAQS)) if lone(t, 16)]
+    for n in ast.walk(ast.parse((root / "main.py").read_text(encoding="utf-8"))):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            bad += [p for p in re.findall(r"<p>([^<]*)</p>", n.value) if lone(p, 10)]
+    assert not bad, f"{len(bad)} one-line paragraphs:\n" + "\n".join(bad)
 
 
 def test_the_steady_name_is_called_the_anchor_never_the_cushion():

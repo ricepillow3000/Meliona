@@ -893,7 +893,7 @@ def grit_breakdown_fig(scores: pd.DataFrame):
         hovertemplate="%{y} resilience: %{x:.0f}<extra></extra>"))
     fig = _style_fig(fig, height=max(220, 50 * len(scores)))
     fig.update_layout(
-        barmode="group", xaxis_title_text="score (0–100, relative to this universe)",
+        barmode="group", xaxis_title_text="score (0 to 100, relative to this universe)",
         showlegend=True, legend=dict(orientation="h", y=1.12, x=0, font=dict(size=11)))
     return fig
 
@@ -1004,8 +1004,8 @@ st.markdown("""
       <div class="ar-rule"></div>
       <div class="showcase-body">
         Here is what a buyer of the S&amp;P 500 earned after each crisis we
-        replay: once at the bottom, the lowest close inside the crisis's dates,
-        and once at the high before the fall inside those dates.
+        replay. One buyer bought at the bottom, the other at the high before
+        the fall, inside the crisis dates.
       </div>
       <a href="#crisis-record" class="cta-btn on-dark" style="margin-top:22px;">
         See the crisis record<span class="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path class="shaft" d="M8 1 V22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="head" d="M2.5 16.5 L8 22.5 L13.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
@@ -1056,9 +1056,9 @@ try:
         was ahead three years later. Typical (median) return: {_p3["median"]:+.0%}.</div></div>""",
                     unsafe_allow_html=True)
     st.caption(
-        "From Yahoo Finance adjusted closing prices of SPY, a fund that tracks the "
-        "S&P 500. A record of the past, not a forecast. The Crisis Conviction tab "
-        "below has every crisis, row by row."
+        "Adjusted closing prices of SPY, a fund that tracks the S&P 500, from Yahoo "
+        "Finance. A record of the past, not a forecast.\n\nEvery crisis is in the "
+        "Crisis Conviction tab below."
     )
     # This CTA used to sit at the end of the narrative block ABOVE - which put
     # it before the four evidence boxes and this caption, so clicking "from the
@@ -1085,8 +1085,8 @@ with _gungnir_zone:
         '<div class="kicker">Equal risk, two names</div>'
         '<h2 class="showcase-title">From evidence to allocation</h2>'
         '<div class="ar-rule"></div>'
-        '<div class="gungnir-sub">Above is the evidence. Below is the tool: '
-        'choose a side, then choose your stocks.</div>'
+        '<div class="gungnir-sub">Above is the evidence. Below is the tool. '
+        'Pick a side, then pick your stocks.</div>'
         '</div>',
         unsafe_allow_html=True)
 
@@ -1096,6 +1096,8 @@ with _gungnir_zone:
 # eigenvectors, volatility) are mathematically identical either way and are
 # never relabeled; only asymmetric ones (tails, drawdowns, Monte Carlo,
 # factor betas, Bon Voyage) genuinely recompute.
+DIRECTION_LABELS = {"Bullish: long the book": "Bullish: you own these stocks",
+                    "Bearish: short the book": "Bearish: you bet these stocks fall"}
 with _gungnir_zone:
     # on the column's left edge with the heading above it, not centred in a
     # middle column left from the old all-centred layout (2026-11-19)
@@ -1103,11 +1105,12 @@ with _gungnir_zone:
         "Which side of the trade are you on?",
         ["Bullish: long the book", "Bearish: short the book"],
         horizontal=True, key="bv_direction",
-        help="Bearish reruns the headline, the cone, the crisis replays, Risk "
-             "Breakdown and the map as if you had sold the same stocks short, "
-             "reset each day. The Book and the Grit Zone stay long-only. "
-             "Borrowing fees, margin interest and forced buy-backs are not "
-             "included, so a real short would do worse than shown.")
+        format_func=lambda d: DIRECTION_LABELS[d],
+        help="Bearish redoes the big number, the chart, the crisis replays, Risk "
+             "Breakdown and the map as if you had bet against the same stocks, "
+             "reset each day. The Book and the Grit Zone still treat the stocks as owned. "
+             "Fees, borrowing costs and forced buy-backs are not included, so a real bet "
+             "would do worse than shown.")
 bearish = direction.startswith("Bearish")
 _bv_sk_a, _bv_sk_b = ("the short position", "the squeeze anchor") if bearish \
     else ("the high-flyer", "the steady anchor")
@@ -1146,7 +1149,7 @@ with _gungnir_zone:
         f'<text x="268" y="184" text-anchor="middle" font-family="Georgia" font-size="11.5" fill="#5D574D">{_bv_sk_a}</text>'
         f'</svg>'
         f'<div style="font-family:Georgia;font-size:13px;color:#5D574D;max-width:560px;margin:2px auto 0;">'
-        f'{"Shorting flips the sketch: the tall block is the stock you bet against, the wide one a stock you own that tends to rise with it, softening a sudden jump. The areas match, so each carries the same share of the risk. A short can lose more than 100%, and borrowing costs are not included." if bearish else "The flyer is narrow and tall: little money, big price swings. The anchor is wide and short: more money, small swings. The areas match, so each name carries the same share of the risk."}'
+        f'{"<div>The tall block is the stock you bet against. The wide block is a stock you own that tends to rise with it.</div><div>Equal areas mean equal shares of the risk. This bet can lose more than 100%, and borrowing costs are not included.</div>" if bearish else "The flyer is narrow and tall: little money, big swings. The anchor is wide and low: more money, small swings. Equal areas mean equal shares of the risk."}'
         f'</div>'
         f'</div>',
         unsafe_allow_html=True)
@@ -1164,9 +1167,9 @@ with _gungnir_zone:
         f'<span class="gplaque-term"><span class="t">w<sub>2</sub>&sigma;<sub>2</sub></span>'
         f'<span class="c">anchor</span></span>'
         f'</div>'
-        f'<div class="gplaque-read">Money in a name (w) times how much its price '
-        f'swings (&sigma;, volatility) is the same for both: a stock that swings '
-        f'three times as much gets a third of the money.</div>'
+        f'<div class="gplaque-read">Money (w) times price swings (&sigma;) is the same '
+        f'for both names. A stock that swings three times as much gets a third of '
+        f'the money.</div>'
         f'</div>',
         unsafe_allow_html=True)
     # The way on follows both columns: stacked on a phone, it sat between the
@@ -1195,16 +1198,16 @@ st.markdown(
     '<div class="orient">'
     '<div class="orient-t" role="heading" aria-level="3">How to use this page</div>'
     '<ol class="orient-l">'
-    '<li>Pick what you own: choose a starter basket below, or type any ticker '
-    'Yahoo Finance carries.</li>'
+    '<li>Pick what you own: choose a starter basket, or type any ticker Yahoo '
+    'Finance carries.</li>'
     '<li>Replay a real crisis or move the sliders, and watch the big number '
     'move.</li>'
     '<li>Read the big number: the average loss in the worst 5 of every 100 '
     'simulated years. Everything below it shows the working.</li>'
     '</ol>'
     '<div class="orient-f">Nothing here is advice. Every number is computed '
-    'from live end-of-day prices, and every tab shows its method. Like any '
-    'model, it simplifies, so read each number as an estimate.</div>'
+    'from live end-of-day prices. Like any model, it simplifies, so read each '
+    'number as an estimate.</div>'
     '</div>',
     unsafe_allow_html=True)
 
@@ -1270,9 +1273,8 @@ if _rejected:
     _notices.warning(
         "Ignored "
         + ", ".join(_md_plain(t[:24]) for t in _rejected)
-        + ": not a valid Yahoo Finance symbol. A symbol uses letters, digits "
-          "and the characters . - = ^ only, for example BRK-B, EURUSD=X, "
-          "GC=F or ^IRX."
+        + ": not a valid Yahoo Finance symbol. Use letters, digits, dots, "
+          "hyphens, equals signs and carets, like BRK-B, EURUSD=X, GC=F or ^IRX."
     )
 if len(tickers) > MAX_UNIVERSE:
     # Complexity budget, enforced where the visitor can SEE it. Every extra
@@ -1282,9 +1284,8 @@ if len(tickers) > MAX_UNIVERSE:
     # so a caller that skips this check still cannot exceed the budget; this
     # branch exists so the cap is disclosed rather than silently applied.
     _notices.warning(
-        f"This engine analyzes up to {MAX_UNIVERSE} symbols at once, a "
-        "deliberate compute budget on a public, single-process deployment. "
-        f"Using the first {MAX_UNIVERSE} alphabetically; dropped "
+        f"This page analyzes up to {MAX_UNIVERSE} symbols at once, to keep it fast "
+        f"for everyone. Using the first {MAX_UNIVERSE} alphabetically. Dropped: "
         + ", ".join(_md_plain(t) for t in tickers[MAX_UNIVERSE:])
         + "."
     )
@@ -1386,9 +1387,9 @@ def _freshness_ticker(fetched_at_iso: str, live: bool):
     # claim - it beats with the minute counter, not with the market.
     dot = ('<span class="fresh-dot is-live" role="img" aria-label="Data is current"></span>' if live
            else '<span class="fresh-dot is-stale" role="img" aria-label="Data is stale"></span>')
-    st.caption(f"{dot} Data pulled {ago} · re-pulled from Yahoo once older "
-               f"than {CACHE_MAX_AGE_HOURS:g}h, on your next interaction; the starter "
-               "baskets are also refreshed in the background every 5 hours.",
+    st.caption(f"{dot} Data pulled {ago} · pulled again from Yahoo once older "
+               f"than {CACHE_MAX_AGE_HOURS:g}h, on your next click. The starter "
+               "baskets also refresh in the background every 5 hours.",
                unsafe_allow_html=True)
 
 
@@ -1439,10 +1440,9 @@ if len(prices) < MIN_ROWS and len(tickers) > 1:
                 "Excluded "
                 + ", ".join(f"{_md_plain(t)} ({int(_coverage[t])} trading days)"
                             for t in _short)
-                + f": each has less than the {MIN_ROWS} days of history this "
-                "engine needs, and aligning the basket to their history would "
-                "have cut every other name down with them. Analysing the "
-                f"remaining {len(_keep)}."
+                + f": each has under {MIN_ROWS} days of history, and keeping "
+                "it would have cut every other name's history too. Analyzing "
+                f"the remaining {len(_keep)}."
             )
             tickers = _keep
             prices = load_universe(tuple(tickers))
@@ -1451,10 +1451,9 @@ if len(prices) < MIN_ROWS and len(tickers) > 1:
 
 if len(prices) < MIN_ROWS:
     st.error(
-        f"This basket only has {len(prices)} trading days in common, too few "
-        f"to estimate risk from (this engine needs {MIN_ROWS}). That usually "
-        "means one member is newly listed, delisted, or trades on a different "
-        "calendar. Remove the newest name and try again."
+        f"This basket has only {len(prices)} trading days in common, and the "
+        f"engine needs {MIN_ROWS}. Usually one name is newly listed, delisted or "
+        "trades on a different calendar. Remove the newest name and try again."
     )
     st.stop()
 
@@ -1468,9 +1467,9 @@ _flat = flat_columns(returns)
 if _flat:
     _notices.warning(
         "Excluded " + ", ".join(_md_plain(t) for t in _flat)
-        + ": its price did not move once in this window (cash and money-market "
-        "funds look like this), so it carries no measurable risk and has no "
-        "correlation to estimate. The analysis runs on the remaining names."
+        + ": its price never moved in this window (cash and money-market "
+        "funds look like this), so it has no risk to measure. The analysis runs "
+        "on the other names."
     )
     prices = prices.drop(columns=_flat)
     returns = returns.drop(columns=_flat)
@@ -1479,12 +1478,12 @@ missing = [t for t in tickers if t not in loaded and t not in _flat]
 if len(loaded) < 2:
     st.error("Fewer than two usable symbols"
              + (f" (nothing for {', '.join(missing)})" if missing else "")
-             + (". Yahoo Finance may be unreachable right now; try again in a minute."
+             + (". Yahoo Finance may be unreachable right now. Try again in a minute."
                 if set(tickers) <= set(PRESETS[preset]) else
                 ". Check the spelling or try different tickers."))
     st.stop()
 if missing:
-    _notices.caption(f"Couldn't load {', '.join(missing)}; skipped.")
+    _notices.caption(f"Couldn't load {', '.join(missing)}, so it was skipped.")
 _audit("Data fetch", f"{len(loaded)} tickers loaded from the {preset} preset: {', '.join(loaded)}"
       + (f" (missing: {', '.join(missing)})" if missing else ""))
 
@@ -1523,47 +1522,46 @@ with deck_alloc, st.expander("Weights: how the money is split",
     COV_PLAIN = {
         "Ledoit-Wolf": "Smooths out the noise in the price history",
         "Sample": "Uses the price history exactly as it is",
-        "EWMA": "Recent days count most and older days fade out, so one bad day "
+        "EWMA": "Recent days count most, older days fade out, so one bad day "
                 "moves it a lot",
     }
     cov_method = st.selectbox(
         "How the names move together", ["Ledoit-Wolf", "Sample", "EWMA"],
         format_func=lambda m: COV_LABELS[m],
-        help="How the engine measures the way these names move together (their "
-             "covariance), which sets the weights. Ledoit-Wolf (default) pulls "
-             "noisy history toward a steadier estimate. Sample uses history as it "
-             "is. EWMA means a weighted average where recent days count most and "
-             "older days fade out (exponentially weighted moving average; "
-             "RiskMetrics, λ=0.94), so one bad day moves it a lot: use it to see "
-             "the panic view, not as a default.")
+        help="How the engine measures the way these names move together, "
+             "which sets the weights. Steady (Ledoit-Wolf, the default) pulls "
+             "noisy history toward a steadier estimate. Plain history uses the "
+             "past as it is. Quick to react (EWMA means a weighted average where "
+             "recent days count most, older days fade out: "
+             "exponentially weighted moving average; RiskMetrics, λ=0.94) lets "
+             "one bad day move it a lot. Use it to see the panic view, not as a "
+             "default.")
     cov, cov_info = estimate_covariance(returns, cov_method)  # annualized risk matrix
-    st.caption(f"{COV_PLAIN[cov_method]}. Method: {cov_info}.")
+    _audit("Risk matrix", cov_info)
+    st.caption(f"{COV_PLAIN[cov_method]}.")
     if cov_method == "EWMA":
         st.markdown(
             # the palette's warning mark in a Data Quality row, not a yellow
             # emoji in a 60%-opacity caption (2.63:1, Council B)
             '<div class="dq-row"><span class="dq-mark" role="img" aria-label="Warning" '
             'style="color:#6A5030;font-weight:700;">!</span> '
-            "Panic view: EWMA means recent days count most and older ones fade "
-            "out, so it jumps on one bad day. Half its weight sits in the "
-            "last ≈11 trading days, about 73% in the last month, and 90% in the "
-            "last ~37 (λ=0.94). It is shown so you can see how jumpy risk can "
-            "look; the Crisis Conviction tab shows what followed past panics, and "
-            "the engine does not suggest acting on either.</div>",
+            "Panic view (EWMA): recent days count most, older days fade out. Half "
+            "the weight is in the last ≈11 trading days. It shows jumpy risk, "
+            "not what to do.</div>",
             unsafe_allow_html=True,
         )
     acol1, acol2 = st.columns(2)
     method = acol1.radio(
         "Weighting", ["Equal weight", "Risk parity"], label_visibility="collapsed",
         format_func=lambda m: "Equal risk (risk parity)" if m == "Risk parity" else m,
-        help="Equal weight puts the same money in each name. Risk parity gives "
-             "each name the same share of the risk, so calmer names get more money "
-             "and no single name dominates (the idea behind Bridgewater's "
-             "All Weather fund).")
+        help="Equal weight puts the same money in each name. Equal risk (risk "
+             "parity) gives each name the same share of the risk, so calmer names "
+             "get more money and no single name dominates. It is the idea behind "
+             "Bridgewater's All Weather fund.")
     use_vt = acol2.checkbox(
-        "Aim for a set level of yearly swings", help="Target volatility: scales the whole portfolio up or down so its "
-        "yearly price swings (volatility) match the target. Below 1× invests less "
-        "than the full amount; above 1× borrows to invest more.")
+        "Aim for a set level of yearly swings", help="Scales the whole portfolio up or down so its yearly "
+        "price swings match your target (target volatility). Below 1× invests less "
+        "than the full amount. Above 1× borrows to invest more.")
     target_vol = acol2.slider("Yearly swings to aim for (%)", 5, 30, 10, step=1,
                               disabled=not use_vt) / 100
 
@@ -1601,17 +1599,18 @@ with deck_stress, st.expander("Stress test: shock or replay a crisis",
     engine = st.radio(
         "How bad years are simulated", ["Bootstrap (empirical)", "Jump-diffusion (Merton)"],
         horizontal=True, format_func=lambda e: ENGINE_LABELS[e],
-        help="Bootstrap builds each simulated year from stretches of real past "
-             "days, so it can only repeat falls it has already seen. Jump-diffusion "
-             "(Merton 1976) adds rare, sudden jumps to ordinary daily moves, so a "
-             "simulated day can fall further than any real one. Switch between "
-             "the two to compare their worst years on this book.")
+        help="Real past days (bootstrap) builds each simulated year from "
+             "stretches of real days, so it can only repeat falls it has already "
+             "seen. Real days plus sudden jumps (jump-diffusion, Merton 1976) adds "
+             "rare, sudden jumps to ordinary daily moves, so a simulated day can "
+             "fall further than any real one. Switch between the two to compare "
+             "their worst years on this book.")
     mode = st.selectbox(
         "Scenario", ["Custom shock (sliders)"] + list(HISTORICAL_REGIMES.keys()),
         format_func=lambda m: "My own shock (set it below)" if m == "Custom shock (sliders)" else m,
-        help="Custom: set your own market fall and extra turbulence. Or replay "
-             "the actual daily returns of a real crisis, with the way these names "
-             "really moved together in it.")
+        help="Set your own market fall and extra turbulence, or replay a real "
+             "crisis using the actual daily returns of these names and the way "
+             "they really moved together in it.")
     if mode == "Custom shock (sliders)":
         col1, col2 = st.columns(2)
         drawdown_shock = col1.slider(
@@ -1654,7 +1653,7 @@ else:
     if len(sim_assets) < 2:
         st.warning(f"Too few of your assets traded during {mode}. Try another scenario.")
         st.stop()
-    _verb = "Calibrating to" if engine.startswith("Jump") else "Replaying"  # nothing replays under JD
+    _verb = "Fitting the jump model to" if engine.startswith("Jump") else "Replaying"
     replay_caption.caption(f"{_verb} actual market returns from {shocked_returns.index[0].date()} to {shocked_returns.index[-1].date()}.")
     idx = [loaded.index(a) for a in sim_assets]
     sim_weights = weights[idx]
@@ -1665,7 +1664,7 @@ else:
 use_jd = engine.startswith("Jump-diffusion")
 
 
-@st.cache_data(ttl=3600, max_entries=64, show_spinner=f"Simulating {N_PATHS:,} paths…")
+@st.cache_data(ttl=3600, max_entries=64, show_spinner=f"Simulating {N_PATHS:,} years…")
 def run_monte_carlo(rets: pd.DataFrame, w: np.ndarray, jump: bool) -> dict:
     """Both engines are seeded (seed=42), so a cached result is bit-identical
     to a fresh one. Uncached, the 10,000-path run (0.2-0.5s of CPU) repeated on
@@ -1699,9 +1698,9 @@ if bearish:
 _worst_day = float((shocked_returns.to_numpy() @ np.asarray(sim_weights, dtype=float)).min())
 if _worst_day <= -1:
     st.warning(
-        f"At these settings one day of this book loses {-_worst_day:.0%}, more than "
-        "everything it holds, so there is no year to simulate past it. Lower the "
-        "extra turbulence or the yearly swings to aim for.")
+        f"At these settings one day loses {-_worst_day:.0%}, more than the whole "
+        "book, so no year can be simulated. Lower the extra turbulence or the "
+        "yearly swings to aim for.")
     st.stop()
 mc = run_monte_carlo(shocked_returns, np.asarray(sim_weights, dtype=float), use_jd)
 _audit("Stress scenario", scenario_label or
@@ -1730,54 +1729,55 @@ except Exception:  # noqa: BLE001 - headline must still render if volume feed is
 # this book rallied through, or a short book replaying a crash - and "loses an
 # average of -57.6%" (found by the recruiter walkthrough) contradicts itself.
 _tail = (f"loses <b>{mc['cvar']:.1%}</b> on average" if mc["cvar"] > 0 else
-         f"still ends up <b>{-mc['cvar']:+.1%}</b> on average (this window gives "
-         f"the book no bad-year loss to measure)")
+         f"still ends up <b>{-mc['cvar']:+.1%}</b> on average (this window has "
+         f"no bad-year loss)")
+_MORE = "<span style='display:block;margin-top:8px;{}'>{}</span>"
 if scenario_label:
     # Jump-diffusion replays nothing: it fits a model to the window. Either
     # way the N-day window becomes a year, and the sentence says so.
     verdict = (
-        f"With a jump model calibrated to the actual returns of "
-        f"{scenario_label} ({len(shocked_returns)} trading days) and run for a "
-        f"year, " if use_jd else
+        f"A jump model fitted to the actual returns of {scenario_label} "
+        f"({len(shocked_returns)} trading days) says " if use_jd else
         f"Replaying the actual returns of {scenario_label} "
-        f"({len(shocked_returns)} trading days), resampled into a year, "
+        f"({len(shocked_returns)} trading days), "
     ) + (f"{alloc_art} {alloc_label} portfolio{lev_txt} "
-         f"{_tail} in a bad year (the worst 5 of every 100 simulated years).")
+         f"{_tail} in a bad year.")
+    verdict += _MORE.format("", "A bad year is one of the worst 5 of every 100 simulated years. "
+                            + ("The model runs for a year at a time." if use_jd else
+                               "Each simulated year is redrawn from those days."))
     if excluded:
         # Ticker names are user-supplied and this string is rendered with
         # unsafe_allow_html. VALID_TICKER already forbids "<", so this escape
         # is the second line, not the first - defence that survives someone
         # widening the regex later.
-        verdict += (" (Excludes "
-                    + ", ".join(html.escape(t) for t in excluded)
-                    + ": it did not trade through the whole window, or its price fell to zero or below.)")
+        verdict += _MORE.format("", "Excludes "
+                                + ", ".join(html.escape(t) for t in excluded)
+                                + ": it did not trade through the whole window, or its price fell to zero or below.")
 else:
     verdict = (
-        f"In a bad year (the worst 5 of every 100 simulated years), {alloc_art} "
-        f"{alloc_label} portfolio of these {len(loaded)} names{lev_txt} {_tail}."
+        f"In a bad year, {alloc_art} "
+        f"{alloc_label} portfolio of these {len(loaded)} names{lev_txt} {_tail}"
+        + (" (under the stress scenario set above)." if is_shocked else ".")
     )
-    if is_shocked:
-        verdict += " (under the stress scenario set above)"
+    verdict += _MORE.format("", "A bad year is one of the worst 5 of every 100 simulated years.")
 if bearish:
-    verdict += (
-        " <span style='font-size:13px;color:#6A5030;'>A simulated short, reset "
-        "each day. Borrowing fees, margin interest and forced buy-backs are not "
-        "included, so a real short would do worse. A short can lose more than "
-        "100% of the money put in.</span>"
-    )
+    verdict += _MORE.format(
+        "font-size:13px;color:#6A5030;",
+        "A simulated bet against the stocks, reset daily. Fees, borrowing "
+        "costs and forced buy-backs are not included, so a real bet would do worse. "
+        "It can lose more than 100%.")
 
 # Only surface the liquidity add-on when it materially fattens the tail
 # (multiplier > 1.005 ≈ more than ~2.5 trading days to fully exit). A CVaR
 # <= 0 has no tail loss to widen; the line read "widens to" a gain.
 if (mc["cvar"] > 0 and lvar and np.isfinite(lvar["lvar"])
         and lvar["multiplier"] > 1.005):
-    verdict += (
-        f" Selling all of a ${HEADLINE_BOOK:,.0f} book takes about "
-        f"<b>{lvar['full_exit_days']:.0f} trading days</b> when you trade at most "
-        f"{DEFAULT_PARTICIPATION:.0%} of each name's average daily dollar volume; "
-        f"counting those days, the bad-year loss (the tail) widens to "
-        f"<b>{lvar['lvar']:.1%}</b>."
-    )
+    verdict += _MORE.format("", (
+        f"Selling all of a ${HEADLINE_BOOK:,.0f} book takes about "
+        f"<b>{lvar['full_exit_days']:.0f} trading days</b>, trading at most "
+        f"{DEFAULT_PARTICIPATION:.0%} of each name's average daily trading. Counting those "
+        f"days, the bad-year loss widens to <b>{lvar['lvar']:.1%}</b>."
+    ))
 
 # ---- Headline accents (ME-11): each one a state this run computed ----
 # The orientation promises "watch the headline number move"; a number that
@@ -1829,7 +1829,7 @@ _marks = "".join(
     f' <span class="state-mark" title="{why}">{name}</span>'
     for name, why, on in (
         ("Stressed", "A shock or a crisis replay is set in the Stress test drawer", is_shocked),
-        ("Short book", "The bearish side: a simulated short, reset each day", bearish))
+        ("Short book", "The bearish side: a simulated bet against the stocks, reset each day", bearish))
     if on)
 
 # ---- Verdict + the cone of simulated outcomes: one wide row ----
@@ -1837,7 +1837,7 @@ v_col, f_col = st.columns([5, 7], gap="large")
 with v_col:
     st.markdown(f"""
 <div class="verdict-box">
-  <div class="verdict-label">Bad-year loss · 1-year CVaR (95%){_marks}</div>
+  <div class="verdict-label">Bad-year loss (1-year CVaR, 95%){_marks}</div>
   <div class="verdict-number">{mc['cvar']:.1%}</div>
   {_scale}
   <div class="verdict-sentence">{verdict}</div>
@@ -1848,26 +1848,27 @@ with v_col:
     with st.expander("How to read the cone"):
         st.markdown(
             '<div class="read-me">'
-            'Time runs left to right over one year of trading days. The dark line '
-            'is the middle outcome (the median): half the simulated years end above '
-            'it, half below. The darker band holds the middle half of all years, '
-            'the pale band 9 in 10. The cone widens because small daily moves add '
-            'up. Its bottom edge is where the worst 5 in 100 years begin; the big '
+            '<p>Time runs left to right over one year of trading days.</p>'
+            '<p>The dark line is the middle outcome (the median): half the simulated '
+            'years end above it, half below.</p>'
+            '<p>The darker band holds the middle half of all years. The pale band '
+            'holds 9 in 10. The cone widens because small daily moves add up.</p>'
+            '<p>Its bottom edge is where the worst 5 in 100 years begin. The big '
             'number is the average loss below that edge, so it sits lower than the '
-            'cone shows.'
+            'cone shows.</p>'
             '</div>', unsafe_allow_html=True)
 with f_col:
     st.plotly_chart(fan_chart(mc["path_bands"], mc["cvar"]), width="stretch", config=PLOTLY_CFG)
     # Jump-diffusion resamples nothing, and a replay under 30 days falls back to
     # i.i.d. (block_days=1): both used to claim "crash weeks stay intact".
-    _se_txt = (f" Luck alone could shift the big number by about "
-               f"±{mc['cvar_se']:.2%} ({mc['n_simulations']:,} simulated years, "
+    _se_txt = (f"\n\nLuck alone could shift the big number by about "
+               f"±{mc['cvar_se']:.2%}: {mc['n_simulations']:,} simulated years, "
                + ("drawn from the jump model, not from real days"
                   if mc.get("engine") == "jump-diffusion"
                   else f"built from runs of real days, {mc['block_days']} days long on average"
                   if mc.get("block_days", 1) > 1
                   else "built one real day at a time: too little history for runs")
-               + ")."
+               + "."
                if np.isfinite(mc.get("cvar_se", float("nan"))) else "")
     # John, 2026-11-09: long explanations in plain, short words
     st.caption(
@@ -1893,9 +1894,9 @@ _book_size = _bk1.number_input(
 _book_part = _bk2.slider(
     "Most of a day's volume you trade (%)", 5, 50,
     round(DEFAULT_PARTICIPATION * 100), step=5, key="book_part",
-    help="The most of a stock's daily trading you would make up when selling. "
-         "Trade more than that and your own selling starts to move the price. "
-         "Risk desks often use 10 to 20%.") / 100
+    help="The most you would sell, as a share of a stock's daily trading. "
+         "Sell more and your own selling starts to move the price. Risk desks "
+         "often use 10 to 20%.") / 100
 # Overwhelm audit (2026-10-29): the book leads with its paragraph and the
 # names that carry it - the leaders (grit) and their anchors (the pairing).
 # The names with no role, a run of near-identical sentences, fold into one
@@ -1909,8 +1910,7 @@ _bk_floor = _bk3.toggle(
     "Flyers must be in the grittiest half", value=False, key="book_floor",
     help="Off: a leader only needs a recovery record, and its recent climb "
          "sets the order. On: a leader must also be in the grittiest half. "
-         "Both readings of 'grittiest high-flyer' are fair; this shows the "
-         "difference and leaves the choice to you.")
+         "Both are fair readings of 'grittiest high-flyer', so the choice is yours.")
 _bk_fb = _bk4.toggle(
     "Allow a steady anchor from outside your list", value=True,
     key="book_fallback",
@@ -1956,10 +1956,11 @@ with _bk_more:
         # the Book's shares come from its own pairing, not the Weights choice
         # the big number tests: say so, or 8.3% beside 17.1% reads as a
         # contradiction (2026-11-19, first-visitor review)
-        _bk_head.markdown(f'<div class="book-lede">{headline(_the_book)} These shares '
-                          f"are the Book's own split, pairing names that lead with steady "
-                          f"anchors; the big number above tests the {alloc_label} "
-                          f'split you chose under Weights.</div>',
+        _bk_head.markdown('<div class="book-lede">'
+                          + "".join(f"<p>{x}</p>" for x in headline(_the_book).split("\n"))
+                          + f"<p>These shares are the Book's own split, pairing names that lead "
+                          f"with steady anchors. The big number above tests the {alloc_label} "
+                          f'split you chose under Weights.</p></div>',
                           unsafe_allow_html=True)
 
         # Ruled rows (ME-28): each name is a row under a hairline whose key -
@@ -2002,18 +2003,18 @@ with _bk_more:
             # leaders and anchors stay on the page; the rest is in the drawer
             (_bk_lead if _d.role in (Role.FLYER, Role.CUSHION) else st).markdown(
                 f'<div class="book-row {_ROW[_d.role]}"><div class="book-role">{_lbl}</div>'
-                f'<div class="book-text">{_d.sentence()}{_bind}</div>'
+                f'<div class="book-text">{_d.sentence().replace(chr(10), "<br>")}{_bind}</div>'
                 f'{_figs(_d) if _d.role in (Role.FLYER, Role.CUSHION) else ""}</div>',
                 unsafe_allow_html=True)
 
         read_me(
-            "Read it top to bottom. Each sentence is a fixed template filled in "
-            "with the engine's own numbers; the text never sees the prices, so it "
-            "cannot say anything the engine did not compute. Names marked No role "
-            "are still held, at the size equal-risk weighting and trading volume "
-            "allow, but neither lead nor anchor; names marked Left out hold nothing. Raise "
-            "the book size and names drop out once they can no longer be sold "
-            "quickly enough.")
+            "<p>Each sentence is a fixed template filled in with the engine's own "
+            "numbers. The text never sees the prices, so it cannot say anything the "
+            "engine did not compute.</p>"
+            "<p>No role means the name is still held, but neither leads nor anchors. "
+            "Left out means it holds nothing.</p>"
+            "<p>Raise the book size and names drop out once they can no longer be "
+            "sold quickly enough.</p>")
     except Exception as _bk_exc:  # noqa: BLE001 - the page must never die on data
         # safe_err, not str(exc): the message can carry a server path (see safe_err).
         _bk_head.info(
@@ -2054,7 +2055,7 @@ with tab_3d:
             st.iframe(war_room_html(_wr_payload), width="stretch", height=820)
         st.caption(
             "Where your book could drift in 30 days. Across: how much it "
-            "moves with the market (beta). Up: how much it swings (volatility). "
+            "moves with the market (beta). Up: how much it swings (volatility).\n\n"
             "Bright ground: 68 in 100 likely spots; dark past 99.7. The outer line "
             "is a set danger limit. Estimates, not forecasts."
         )
@@ -2075,7 +2076,7 @@ with tab_breakdown:
     # two return figures on one tab read as a contradiction unless each says
     # where it comes from (John, 2026-11-12: nothing contradictory)
     st.caption(f"These three come from the {mc['n_simulations']:,} simulated years. "
-               "The Sharpe row below reads the real past days.")
+               "The ratio and the two figures beside it read the real past days.")
 
     # --- Risk-contribution decomposition (where the risk actually lives) ---
     panel_head("Risk by name", "How much of the book's swings each name causes")
@@ -2090,16 +2091,16 @@ with tab_breakdown:
     top = rc["risk_pct"].idxmax()
     st.caption(
         f"Gold square: each name's share of the money. Dark diamond: its "
-        f"share of the swings (volatility). The line between them is "
-        f"the gap. {top} causes the most ({rc.loc[top, 'risk_pct']:.0%}). Equal "
-        "money is not equal risk; switch Weights to Risk parity to line the "
-        "diamonds up."
-        + (f" Both marks are shares of the book itself; the {leverage:.2f}× "
-           "volatility target scales the whole book and does not change this "
+        f"share of the swings. The line between them is the gap.\n\n"
+        f"{top} causes the most ({rc.loc[top, 'risk_pct']:.0%}). Equal "
+        "money is not equal risk: switch Weights to Equal risk (risk parity) "
+        "to line the diamonds up."
+        + (f"\n\nBoth marks are shares of the book itself. The {leverage:.2f}× "
+           "swings target scales the whole book and does not change this "
            "split." if use_vt else "")
     )
 
-    panel_head("Return for the risk taken", "The Sharpe ratio, against the real T-bill rate")
+    panel_head("Return for the risk taken", "Return for the risk (Sharpe ratio), against the T-bill rate")
     rf = load_risk_free_rate()
     ann_ret = float(port_returns.mean()) * TRADING_DAYS
     ann_vol = float(port_returns.std()) * np.sqrt(TRADING_DAYS)
@@ -2110,54 +2111,52 @@ with tab_breakdown:
     sharpe = sharpe_ratio((-1 if bearish else 1) * (returns @ base_weights),
                           rf if rf is not None else 0.0)
     s1, s2, s3 = st.columns(3)
-    s1.metric("Sharpe ratio", f"{sharpe:.2f}")
+    s1.metric("Return for the risk (Sharpe ratio)", f"{sharpe:.2f}")
     s2.metric("Return per year", f"{ann_ret:+.1%}")
-    s3.metric("Volatility per year", f"{ann_vol:.1%}")
+    s3.metric("Yearly swings (volatility)", f"{ann_vol:.1%}")
     rf_txt = (f"{rf:.2%} (13-week T-bill, ^IRX)" if rf is not None
               else "unavailable, so Sharpe is computed against 0%")
     st.caption(
-        f"Sharpe = (return per year − the risk-free rate) / volatility per year: "
-        f"how much return each unit of swing earned, on the real, unstressed "
-        f"{'simulated short book (reset daily; borrowing costs not included)' if bearish else 'portfolio'}. "
+        f"Return for the risk (Sharpe ratio) = (return per year − the risk-free "
+        f"rate) divided by yearly swings.\n\nIt uses the real, unstressed "
+        f"{'simulated bet against the stocks (reset daily; borrowing costs not included)' if bearish else 'portfolio'}.\n\n"
         f"Risk-free rate: {rf_txt}."
-        + (" Sharpe is taken on the unlevered book, before the volatility target "
-           "scales it: with idle cash and borrowing at the risk-free rate, scaling "
-           "leaves Sharpe unchanged. Return and volatility beside it are the "
+        + ("\n\nThis ratio is taken before the swings target scales the book, "
+           "and scaling leaves it unchanged. Return and swings beside it are the "
            "scaled book's." if use_vt else "")
     )
 
     if mc.get("engine") == "jump-diffusion":
         jp = mc["jump_params"]
         st.caption(
-            f"Merton jump-diffusion: the engine found {jp['n_jumps']} jump days "
-            f"in {jp['n_days']} (moves beyond {jp['k']:.0f} standard deviations), "
-            f"about {jp['lambda_daily'] * TRADING_DAYS:.1f} jumps a year on top of "
-            f"ordinary swings of {jp['sigma_d'] * np.sqrt(TRADING_DAYS):.0%} a year. "
-            "Random jumps let a simulated day fall further than any real one; "
-            "switch the return model to the bootstrap to compare the two on this "
-            "book."
+            f"Jump model (Merton jump-diffusion): the engine found {jp['n_jumps']} "
+            f"jump days in {jp['n_days']} (moves beyond {jp['k']:.0f} standard "
+            f"deviations), about {jp['lambda_daily'] * TRADING_DAYS:.1f} jumps a year "
+            f"on top of ordinary swings of {jp['sigma_d'] * np.sqrt(TRADING_DAYS):.0%} a year.\n\n"
+            "Random jumps let a simulated day fall further than any real one. "
+            "Switch How bad years are simulated to compare the two on this book."
         )
 
 source_txt = f"the {scenario_label} window" if scenario_label else (
     f"the {len(shocked_returns)} daily returns loaded "
     f"({shocked_returns.index[0].date()} to {shocked_returns.index[-1].date()})")
 engine_txt = (
-    "a Merton jump-diffusion model (ordinary daily moves plus rare random jumps), calibrated to"
+    "a jump model (Merton jump-diffusion: ordinary daily moves plus rare random jumps)"
     if use_jd else
-    f"bootstrap Monte Carlo, redrawing runs of real days, {mc['block_days']} days long on average, from"
+    f"runs of real days (bootstrap Monte Carlo), {mc['block_days']} days long on average"
     if mc.get("block_days", 1) > 1 else
-    "bootstrap Monte Carlo, redrawing one real day at a time from"
+    "one real day at a time (bootstrap Monte Carlo)"
 )
 st.caption(
     f"Methodology: {mc['n_simulations']:,} simulated years of {mc['horizon_days']} trading days each, "
-    f"from {engine_txt} {source_txt}. Weighting:\u00a0{alloc_label}{lev_txt}."
+    f"built from {engine_txt}.\n\n{'Fitted to' if use_jd else 'Redrawn from'} {source_txt}. "
+    f"Weighting:\u00a0{alloc_label}{lev_txt}."
 )
 
 with tab_grit:
     st.caption(
-        "Grit ranks your names on three things: how they won back their own "
-        "falls of 5% or more, how often a year of holding ended in a gain, and "
-        "the real crises."
+        "Grit scores three things: how names won back falls of 5% or more, how "
+        "often a year ended in a gain, and how they held up in real crises."
     )
     try:
         grit = load_grit(tuple(loaded))
@@ -2170,14 +2169,14 @@ with tab_grit:
         else:
             st.plotly_chart(
                 hbar(gscores["grit_score"],
-                     title_x="Grit score (0–100)", top_first=True),
+                     title_x="Grit score (0 to 100)", top_first=True),
                 width="stretch", config=PLOTLY_CFG,
             )
             read_me(
-                "Longer bar, grittier name. The name at the top scores highest on "
-                "recovery, consistency and resilience combined, over its own history. "
-                "Scores run 0 to 100 within this basket: they rank these names "
-                "against each other, not against the whole market.")
+                "<p>Longer bar, grittier name. The top name scores highest on "
+                "recovery, consistency and resilience combined, over its own history.</p>"
+                "<p>Scores run 0 to 100 within this basket. They rank these names "
+                "against each other, not against the whole market.</p>")
             grittiest = gscores.index[0]
             g = gscores.loc[grittiest]
             # NaN here means "no drawdown episode deep enough to measure",
@@ -2191,8 +2190,8 @@ with tab_grit:
                         + ("" if pd.isna(_med) else
                            f" (half took {_med:.0f} trading days or fewer)"))
             st.caption(
-                f"{grittiest} ranks grittiest here: it {_rec}, ended "
-                f"{g['consistency']:.0%} of its one-year stretches with a gain, "
+                f"{grittiest} ranks grittiest here: it {_rec}.\n\nIt ended "
+                f"{g['consistency']:.0%} of its one-year stretches with a gain "
                 f"and lived through {g['n_regimes_survived']:.0f} of the named "
                 f"crises."
             )
@@ -2278,9 +2277,9 @@ with tab_conviction:
             st.markdown('<div class="case-list">' + "".join(case_row(r) for r in _cases)
                         + "</div>", unsafe_allow_html=True)
             st.caption(
-                "Read from the record of SPY, a fund that tracks the S&P 500 (adjusted "
-                "closes). The way back counts trading days from the lowest close to the "
-                "first close at or above the peak before the fall.")
+                "From the record of SPY, a fund that tracks the S&P 500 (adjusted "
+                "closes).\n\nThe way back counts trading days from the lowest close to "
+                "the first close back at the old peak.")
 
         panel_head("What a buyer actually got", "Crisis by crisis: the best day to buy and the worst")
         # By key, not position: a reordered table can never put one entry's
@@ -2310,12 +2309,13 @@ with tab_conviction:
                 width="stretch", hide_index=True)
             st.markdown(
                 '<div class="read-me">'
-                'Each row is a real crisis. Trough buy: you bought the S&amp;P '
-                '500 (SPY) at its lowest close inside the crisis dates we replay. '
-                'Peak buy: you bought at the highest close inside those dates, '
-                'before the fall, the worst timing within them. The columns show where that money stood 1 and 3 '
-                'trading years later. "-" means the crisis is too recent for that '
-                'span: left out, not estimated.'
+                '<p>Each row is a real crisis. Trough buy: you bought the S&amp;P 500 (SPY) at its lowest close '
+                'inside the crisis dates we replay.</p>'
+                '<p>Peak buy: you bought at the highest close inside those dates, '
+                'before the fall. That is the worst timing within them.</p>'
+                '<p>The columns show where that money stood 1 and 3 trading years '
+                'later. "-" means the crisis is too recent for that span: left out, '
+                'not estimated.</p>'
                 '</div>', unsafe_allow_html=True)
             # The exceptions are READ from the table, never written in: which
             # crises leave a peak buyer behind depends on the live series, and
@@ -2323,12 +2323,12 @@ with tab_conviction:
             _p3y = pd.to_numeric(show["Peak buy, 3y later"], errors="coerce")
             _behind = show.loc[_p3y < 0, "Crisis"].tolist()
             st.caption(
-                "Nobody buys the exact bottom; those columns show how history "
-                "leans. The peak columns follow a buyer at the top: ahead three "
-                f"years on in {int((_p3y > 0).sum())} of {int(_p3y.notna().sum())} "
-                "crises old enough to tell"
-                + (f". Still behind after {', '.join(_behind)}."
-                   if _behind else ".")
+                "Nobody buys the exact bottom. The columns show how history "
+                "leans.\n\nPeak buyers were ahead three years on in "
+                f"{int((_p3y > 0).sum())} of {int(_p3y.notna().sum())} "
+                "crises old enough to tell."
+                + (f"\n\nStill behind after {', '.join(_behind)}."
+                   if _behind else "")
             )
     except Exception as exc:  # noqa: BLE001
         st.caption(f"Crisis Conviction unavailable: {safe_err('crisis-conviction-unavailable', exc)}")
@@ -2348,9 +2348,9 @@ DQ_MESSAGES = {"DatetimeIndex confirmed.": "Every row carries a date.",
 with tab_dq:
     st.caption(
         "Before any maths, the prices are checked: dates in order, no zero "
-        "prices, enough history, missing days, freshness and any huge one-day "
-        "jump. This catches a broken feed, not a wrong number that looks "
-        "normal. Results are shown here; they never stop the page."
+        "prices, enough history, missing days, freshness and huge one-day "
+        "jumps. This catches a broken feed, not a wrong number that looks "
+        "normal. Results show here and never stop the page."
     )
     report = validate_prices(prices)
     # Palette marks, not colour emoji - the emoji were the only bright colours
@@ -2389,8 +2389,8 @@ with tab_lineage:
             f"- Library: yfinance {prov['yfinance_version']}"
         )
         st.caption(
-            "Prices are live end-of-day adjusted closes from Yahoo Finance. Every "
-            "figure above is computed from them by the engine's own code; no value "
+            "Prices are live end-of-day adjusted closes from Yahoo Finance. The "
+            "engine's own code computes every figure above from them. No value "
             "comes from a language model. A copy is pulled again after each market "
             f"close or once it is {CACHE_MAX_AGE_HOURS:g} hours old."
         )
@@ -2409,7 +2409,7 @@ with tab_lineage:
         "No account to delete: no sign-up, no analytics, no ads. Your tickers and "
         "settings live in this session's memory and are gone when you close the "
         f"tab.\n\nThis session's random reference, {SESSION_REF}, tags the server's short error "
-        "logs and is not linked to you; the server's price files are public market "
+        "logs and is not linked to you. The server's price files are public market "
         f"data ([privacy note]({PRIVACY_URL})).\n\n"
         f"To have those log lines purged early, email [{SUPPORT_EMAIL}](mailto:"
         f"{SUPPORT_EMAIL}) and quote {SESSION_REF}, or [report this session]"
@@ -2449,8 +2449,8 @@ st.markdown(
     # an id made from its text, and "contact" would be this section's own id
     # a second time (one element per id: tools/device_check.mjs)
     '<div class="showcase-title" role="heading" aria-level="2">A question, a role, or a number that looks wrong</div><div class="ar-rule"></div>'
-    f'<p class="contact-sub">{RESPONSE_TIME} Questions, feedback, recruiting or a '
-    'problem with a number: write it here and your own email app sends it.</p></div>',
+    f'<p class="contact-sub">{RESPONSE_TIME} Write your message here and it opens '
+    'as an email in your own email app.</p></div>',
     unsafe_allow_html=True)
 _contact_slot = st.container(key="contact_zone")
 with _contact_slot:
@@ -2459,7 +2459,7 @@ with _contact_slot:
         st.markdown(
             '<div class="thanks-card" role="status"><div class="thanks-t">Thank you</div>'
             '<p class="thanks-p">Your email is ready. Open your email app with the button '
-            'below and press send: nothing has left this page yet, and nothing you wrote '
+            'below and press send. Nothing has left this page yet, and nothing you wrote '
             'is kept.</p>'
             '<div class="thanks-row"><span>Response time</span>'
             f'<b>{RESPONSE_WINDOW}</b></div>'
@@ -2517,8 +2517,8 @@ with _contact_slot:
                 f'{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer me">Message John</a>'
                 '</b></div>'
                 '<p class="contact-note">Nothing is sent from this page. The button opens an '
-                'email in your own app with your words filled in, so you see exactly what '
-                f'goes out. The limit is {CONTACT_MAX:,} characters.</p></div>',
+                'email in your own app with your words filled in. '
+                f'The limit is {CONTACT_MAX:,} characters.</p></div>',
                 unsafe_allow_html=True)
 
 # ---- Closing band: three links onward, then copyright, support, accessibility ----
@@ -2530,7 +2530,7 @@ st.markdown("""
     <a class="f-box" href="#crisis-record">Crisis Conviction
       <small>What buyers earned in __NCRISES__ real crises.</small></a>
     <a class="f-box" href="#engine">The engine
-      <small>Test any basket against a bad year, from the weights to the big number.</small></a>
+      <small>Test any basket against a bad year.</small></a>
   </div>
   <div class="f-bar">
     <div>Meliona &middot; Portfolio Risk Engine &middot; &copy; 2026 John Nguyen</div>
@@ -2548,11 +2548,10 @@ st.markdown("""
     <div>No accounts &middot; no tracking &middot; session reference <span class="f-ref">__REF__</span> (quote it when you write in)</div>
   </div>
   <div class="f-bar">
-    <div>Built for WCAG 2.2 AA. The Risk Topology map is drawn on canvas and carries a
-      text description; charts are accompanied by their numbers in text. Known gaps are
-      listed in the accessibility statement.</div>
+    <div>Built for WCAG 2.2 AA. The map and the charts come with their numbers in text.
+      Known gaps are listed in the accessibility statement.</div>
     <div>Hit a barrier? Email <a href="mailto:__SUPPORT__?subject=Meliona%20accessibility%20%E2%80%93%20session%20__REF__">__SUPPORT__</a>
-      with the reference above; a barrier is fixed as a defect.</div>
+      with the reference above. A barrier is fixed as a defect.</div>
   </div>
 </div>
 """.replace("__MARKS__", profile_marks("f-mark")).replace("__SUPPORT__", SUPPORT_EMAIL)

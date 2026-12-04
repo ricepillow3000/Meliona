@@ -68,7 +68,7 @@
   function net(on) {
     clearTimeout(back);
     gone.innerHTML = on ? '<p>Back online. New numbers can come in again.</p>'
-      : '<p>You are offline. What is on screen stays here; new numbers come in once you are back online.</p>';
+      : '<p>You are offline. What is on screen stays. New numbers arrive once you are back online.</p>';
     gone.hidden = false;
     if (on) back = setTimeout(function () { gone.hidden = true; }, 2500);
   }

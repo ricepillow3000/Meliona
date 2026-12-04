@@ -98,7 +98,7 @@ def run(preset: str | None) -> int:
     worst, median = _pct(metrics, "Worst simulated year"), _pct(metrics, "Median 1-year return")
     if worst is not None and median is not None and worst > median:
         flag("NUMBER", f"worst simulated year {worst}% is above the median {median}%")
-    vol = _pct(metrics, "Volatility per year")
+    vol = _pct(metrics, "Yearly swings (volatility)")
     if vol is not None and vol <= 0:
         flag("NUMBER", f"annualized volatility is {vol}%")
 
