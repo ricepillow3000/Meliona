@@ -1005,7 +1005,7 @@ st.markdown("""
       <div class="showcase-body">
         Here is what a buyer of the S&amp;P 500 earned after each crisis we
         replay. One buyer bought at the bottom, the other at the high before
-        the fall.
+        the fall, inside the crisis dates.
       </div>
       <a href="#crisis-record" class="cta-btn on-dark" style="margin-top:22px;">
         See the crisis record<span class="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path class="shaft" d="M8 1 V22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="head" d="M2.5 16.5 L8 22.5 L13.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
@@ -1108,8 +1108,8 @@ with _gungnir_zone:
         format_func=lambda d: DIRECTION_LABELS[d],
         help="Bearish redoes the big number, the chart, the crisis replays, Risk "
              "Breakdown and the map as if you had bet against the same stocks, "
-             "reset each day. The Book and the Grit Zone stay as they were. "
-             "Fees and the cost of borrowing are not included, so a real bet "
+             "reset each day. The Book and the Grit Zone still treat the stocks as owned. "
+             "Fees, borrowing costs and forced buy-backs are not included, so a real bet "
              "would do worse than shown.")
 bearish = direction.startswith("Bearish")
 _bv_sk_a, _bv_sk_b = ("the short position", "the squeeze anchor") if bearish \
@@ -1149,7 +1149,7 @@ with _gungnir_zone:
         f'<text x="268" y="184" text-anchor="middle" font-family="Georgia" font-size="11.5" fill="#5D574D">{_bv_sk_a}</text>'
         f'</svg>'
         f'<div style="font-family:Georgia;font-size:13px;color:#5D574D;max-width:560px;margin:2px auto 0;">'
-        f'{"<div>The tall block is the stock you bet against. The wide block is a steady stock you own. Equal areas mean equal shares of the risk.</div><div>This bet can lose more than 100%, and borrowing costs are not included.</div>" if bearish else "The flyer is narrow and tall: little money, big swings. The anchor is wide and low: more money, small swings. Equal areas mean equal shares of the risk."}'
+        f'{"<div>The tall block is the stock you bet against. The wide block is a stock you own that tends to rise with it.</div><div>Equal areas mean equal shares of the risk. This bet can lose more than 100%, and borrowing costs are not included.</div>" if bearish else "The flyer is narrow and tall: little money, big swings. The anchor is wide and low: more money, small swings. Equal areas mean equal shares of the risk."}'
         f'</div>'
         f'</div>',
         unsafe_allow_html=True)
@@ -1522,7 +1522,7 @@ with deck_alloc, st.expander("Weights: how the money is split",
     COV_PLAIN = {
         "Ledoit-Wolf": "Smooths out the noise in the price history",
         "Sample": "Uses the price history exactly as it is",
-        "EWMA": "Recent days count most and older days fade out, so one bad day "
+        "EWMA": "Recent days count most, older days fade out, so one bad day "
                 "moves it a lot",
     }
     cov_method = st.selectbox(
@@ -1532,7 +1532,7 @@ with deck_alloc, st.expander("Weights: how the money is split",
              "which sets the weights. Steady (Ledoit-Wolf, the default) pulls "
              "noisy history toward a steadier estimate. Plain history uses the "
              "past as it is. Quick to react (EWMA means a weighted average where "
-             "recent days count most and older days fade out: "
+             "recent days count most, older days fade out: "
              "exponentially weighted moving average; RiskMetrics, λ=0.94) lets "
              "one bad day move it a lot. Use it to see the panic view, not as a "
              "default.")
@@ -1545,9 +1545,9 @@ with deck_alloc, st.expander("Weights: how the money is split",
             # emoji in a 60%-opacity caption (2.63:1, Council B)
             '<div class="dq-row"><span class="dq-mark" role="img" aria-label="Warning" '
             'style="color:#6A5030;font-weight:700;">!</span> '
-            "Panic view (EWMA): recent days count most, older ones fade. Half "
-            "the weight is in the last ≈11 trading days. It shows how jumpy risk "
-            "looks, not what to do.</div>",
+            "Panic view (EWMA): recent days count most, older days fade out. Half "
+            "the weight is in the last ≈11 trading days. It shows jumpy risk, "
+            "not what to do.</div>",
             unsafe_allow_html=True,
         )
     acol1, acol2 = st.columns(2)
@@ -1763,9 +1763,9 @@ else:
 if bearish:
     verdict += _MORE.format(
         "font-size:13px;color:#6A5030;",
-        "A simulated bet against the stocks, reset each day. Fees and borrowing "
-        "costs are not included, so a real bet would do worse. It can lose more "
-        "than 100%.")
+        "A simulated bet against the stocks, reset daily. Fees, borrowing "
+        "costs and forced buy-backs are not included, so a real bet would do worse. "
+        "It can lose more than 100%.")
 
 # Only surface the liquidity add-on when it materially fattens the tail
 # (multiplier > 1.005 ≈ more than ~2.5 trading days to fully exit). A CVaR
@@ -1775,7 +1775,7 @@ if (mc["cvar"] > 0 and lvar and np.isfinite(lvar["lvar"])
     verdict += _MORE.format("", (
         f"Selling all of a ${HEADLINE_BOOK:,.0f} book takes about "
         f"<b>{lvar['full_exit_days']:.0f} trading days</b>, trading at most "
-        f"{DEFAULT_PARTICIPATION:.0%} of each name's daily volume. Counting those "
+        f"{DEFAULT_PARTICIPATION:.0%} of each name's average daily trading. Counting those "
         f"days, the bad-year loss widens to <b>{lvar['lvar']:.1%}</b>."
     ))
 
@@ -1852,8 +1852,7 @@ with v_col:
             '<p>The dark line is the middle outcome (the median): half the simulated '
             'years end above it, half below.</p>'
             '<p>The darker band holds the middle half of all years. The pale band '
-            'holds 9 in 10.</p>'
-            '<p>The cone widens because small daily moves add up.</p>'
+            'holds 9 in 10. The cone widens because small daily moves add up.</p>'
             '<p>Its bottom edge is where the worst 5 in 100 years begin. The big '
             'number is the average loss below that edge, so it sits lower than the '
             'cone shows.</p>'
@@ -2077,7 +2076,7 @@ with tab_breakdown:
     # two return figures on one tab read as a contradiction unless each says
     # where it comes from (John, 2026-11-12: nothing contradictory)
     st.caption(f"These three come from the {mc['n_simulations']:,} simulated years. "
-               "The numbers below read the real past days.")
+               "The ratio and the two figures beside it read the real past days.")
 
     # --- Risk-contribution decomposition (where the risk actually lives) ---
     panel_head("Risk by name", "How much of the book's swings each name causes")
@@ -2101,7 +2100,7 @@ with tab_breakdown:
            "split." if use_vt else "")
     )
 
-    panel_head("Return for the risk taken", "Return per unit of swing (Sharpe ratio), against the T-bill rate")
+    panel_head("Return for the risk taken", "Return for the risk (Sharpe ratio), against the T-bill rate")
     rf = load_risk_free_rate()
     ann_ret = float(port_returns.mean()) * TRADING_DAYS
     ann_vol = float(port_returns.std()) * np.sqrt(TRADING_DAYS)
@@ -2310,8 +2309,7 @@ with tab_conviction:
                 width="stretch", hide_index=True)
             st.markdown(
                 '<div class="read-me">'
-                '<p>Each row is a real crisis.</p>'
-                '<p>Trough buy: you bought the S&amp;P 500 (SPY) at its lowest close '
+                '<p>Each row is a real crisis. Trough buy: you bought the S&amp;P 500 (SPY) at its lowest close '
                 'inside the crisis dates we replay.</p>'
                 '<p>Peak buy: you bought at the highest close inside those dates, '
                 'before the fall. That is the worst timing within them.</p>'

@@ -6327,7 +6327,7 @@ def test_the_headline_unwind_names_its_book_size_and_participation():
     v = _verdict(_offline_page("thin volume", adv=5e4)["text"])
     assert "the bad-year loss widens to" in v, f"thin volume did not widen the tail: {v}"
     assert "$1,000,000 book" in v, v
-    assert f"trading at most {DEFAULT_PARTICIPATION:.0%} of each name's daily volume" in v, v
+    assert f"trading at most {DEFAULT_PARTICIPATION:.0%} of each name's average daily trading" in v, v
 
 
 def test_a_median_that_can_be_negative_is_called_a_return_not_a_gain():
@@ -6987,7 +6987,7 @@ def test_the_contact_form_writes_to_john_and_linkedin_is_the_second_way():
     # John, 2026-11-09: his own words, first person, passionate about building
     # tools with AI and still corporate - no promise, no advice
     assert hero.ABOUT_BIO.startswith("I am a Computer Information Systems student") and "building tools with AI" in hero.ABOUT_BIO
-    assert "check every number" in hero.ABOUT_BIO
+    assert "check every number" in hero.ABOUT_BIO and "what I got wrong" in hero.ABOUT_BIO
     assert not any(w in hero.ABOUT_BIO.lower() for w in ("guarantee", "should buy", "will make", "!!"))
     assert "&amp; Analytics" in hero.about_html(), "the bio's ampersand is escaped in the page"
 
@@ -8915,6 +8915,52 @@ def test_ewma_is_spelled_out_in_plain_words_wherever_it_shows():
     assert cov_plain and plain in cov_plain.group(1).lower(), "the line under the choice"
     panic = src[src.index("Panic view (EWMA): "):][:300]
     assert panic.startswith("Panic view (EWMA): recent days count most") and plain in panic.lower()
+
+
+def test_the_review_round_of_2026_12_04_keeps_what_the_plain_words_had_dropped():
+    """Review of ME-39: plain words must not change what a sentence says. The short
+    sketch's anchor tends to rise WITH the shorted name (src/pairing.py), the
+    jump-model caption is not about real past days, the fees line still names
+    forced buy-backs, the Book and the Grit Zone still treat the stocks as owned,
+    grit still counts gain years and ranks names against each other, the Sharpe
+    name and the EWMA wording are one wording each."""
+    import hero
+    rows = [t for _k, t, _f in _page_texts()]
+    joined = " ".join(rows)
+    assert any("The wide block is a stock you own that tends to rise with it." in t for t in rows)
+    assert not any("steady stock you own" in t for t in rows)
+    assert "The ratio and the two figures beside it read the real past days." in joined
+    assert "the other at the high before the fall, inside the crisis dates" in joined
+    assert "Fees, borrowing costs and forced buy-backs are not included" in joined
+    assert joined.count("forced buy-backs") >= 2
+    assert "The Book and the Grit Zone still treat the stocks as owned." in joined
+    assert "stay as they were" not in joined
+    grit = dict(hero.FAQS)["What is grit?"].lower()
+    assert "gain" in grit and "rank your names against each other" in grit
+    assert not any("Return per unit of swing" in t for t in rows)
+    assert any(t.startswith("Panic view (EWMA): recent days count most, older days fade out") for t in rows)
+    said = [t for t in rows if "recent days count most" in t.lower()]
+    assert len(said) >= 3 and all("recent days count most, older days fade out" in t.lower() for t in said), said
+
+
+def test_no_visitor_paragraph_is_a_single_short_sentence():
+    """Review of ME-39: a paragraph of one short sentence is a rulebook tell. Each
+    one joins its neighbour: a story paragraph or FAQ answer of one sentence under
+    16 words, a <p> in main.py of one sentence under 10 words."""
+    import ast
+    import re
+    import hero
+    root = pathlib.Path(__file__).resolve().parent.parent
+
+    def lone(text, limit):
+        sentences = [s for s in re.split(r"(?<=[.?!])\s+", text.strip()) if s]
+        return len(sentences) == 1 and len(text.split()) < limit
+
+    bad = [t for t in (*hero.STORY, *(a for _q, a in hero.FAQS)) if lone(t, 16)]
+    for n in ast.walk(ast.parse((root / "main.py").read_text(encoding="utf-8"))):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            bad += [p for p in re.findall(r"<p>([^<]*)</p>", n.value) if lone(p, 10)]
+    assert not bad, f"{len(bad)} one-line paragraphs:\n" + "\n".join(bad)
 
 
 def test_the_steady_name_is_called_the_anchor_never_the_cushion():

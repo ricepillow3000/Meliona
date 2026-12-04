@@ -120,8 +120,8 @@ PERSON_ROLE = "Computer Information Systems student specializing in AI & Analyti
 # John, 2026-11-09: in his own voice, deeply passionate about building tools
 # with AI, and still corporate and clean.
 ABOUT_BIO = ("I am a Computer Information Systems student specializing in AI & Analytics. "
-             "I love building tools with AI. Meliona's code is public, so you can check "
-             "every number.")
+             "I love building tools with AI. Anyone can check every number. Tell me "
+             "what I got wrong.")
 # Where the contact form's email goes (John, 2026-11-05: his personal inbox,
 # "I'm more active there"), with LinkedIn as the second way to reach him.
 # main.py reads it through host_setting("CONTACT_EMAIL", ...) so a deployment
@@ -224,9 +224,8 @@ STORY = (
     "actually rely on, and hold for years? He never got a good answer.",
     "A lot of people ask the same thing. Nobody can promise the answer. But the past "
     "can be measured.",
-    "When a stock falls, does it win the ground back? Does it do it again in the next "
-    "crash? I call that grit.",
-    "The Grit Zone scores it for each name, straight from its own price history.",
+    "When a stock falls, does it win the ground back, crash after crash? I call that "
+    "grit. The Grit Zone scores it from each name's own price history.",
     "Grit was only half the plan. Investors also want a piece of what is growing "
     "fastest, like today's AI stocks. So Meliona pairs them up.",
     "Each high-flyer gets a gritty anchor: a name that moves less with the market "
@@ -240,8 +239,7 @@ STORY = (
     "It will still get some things wrong. When it does, I want to hear it, so I can "
     "fix it and learn.",
     "Meliona does not tell anyone what to buy, and it cannot say how a stock will do. "
-    "It is built for people like my dad.",
-    "Ask which stock you can rely on, and you get evidence to weigh it yourself.",
+    "It gives people like my dad the evidence to weigh themselves.",
 )
 
 
@@ -283,8 +281,8 @@ FAQS = (
      "No. It is a student project for learning. It does not tell anyone what to buy "
      "or sell, and nothing here is a forecast. Any model can be wrong."),
     ("What is grit?",
-     "Our word for getting back up after a fall. A stock scores high when it wins back "
-     "its losses fast and in full, in crash after crash."),
+     "Our word for getting back up. It scores how fast it recovers and how often a year "
+     "ends in a gain. Scores rank your names against each other."),
     ("Does the site store my data?",
      "No. No account, no tracking. Your choices are gone when you close the tab. "
      "The contact form stores nothing. The server keeps only public prices and anonymous logs."),
