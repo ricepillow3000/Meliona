@@ -6104,10 +6104,8 @@ def test_every_short_form_on_the_map_is_in_its_glossary():
     m = re.search(r'<section id="glossary"[^>]*>(.*?)</section>', html, re.S)
     assert m, "the map has no glossary"
     gloss = re.sub(r"<[^>]+>", " ", m.group(1)).lower()
-    terms = ["expected shortfall", "var 95", "t+30", "ornstein-uhlenbeck", "ar(1)", "long-run vol",
-             "calm", "baseline", "stressed", "beta", "vol", "daily closes", "days fitted",
-             "perimeter", "breach", "rings", "shock correlation", "leverage", "shocks widened",
-             "anchor effect", "flyer", "anchor"]
+    terms = ["dots", "cloud", "rings", "danger line", "bad 30-day loss", "flyer", "anchor",
+             "calm", "normal", "stressed", "shocks"]
     missing = [t for t in terms if t not in gloss]
     assert not missing, f"short forms the glossary does not define: {missing}"
     btn = re.search(r'<button[^>]*id="btnExplain"[^>]*>', html).group(0)
@@ -6116,6 +6114,101 @@ def test_every_short_form_on_the_map_is_in_its_glossary():
     assert "OU mean-reversion level" not in html, "the tile still explains vol with 'OU'"
     assert "S.cal.toUpperCase()" not in html, "the engine chip still prints BASE/STRESS codes"
     assert "'Base · β '" not in html, "the chip still prints Greek letters under uppercase"
+
+
+_MAP_JARGON = ("ornstein", "ar(1)", "monte carlo", "var 95", "var95", "t+30", "expected shortfall",
+               "es 97.5", "perimeter", "leverage", "shock correlation", "sharpe", "\u03b2", "\u03c3")
+
+
+def test_the_maps_words_are_short_and_plain():
+    """John, 2026-12-04: "Explain the map is so much words, you're gonna lose me
+    in 10 more lines ... simple, non-technical, easy to understand." The
+    glossary is six short entries under 110 words, and nothing the map prints
+    (its markup, the strings its script puts on the page, the live footnote's
+    plain lead) uses the specialist terms. The maths stays in the fold."""
+    import re
+    import src.topology as tp
+    root = pathlib.Path(__file__).resolve().parent.parent
+    html = (root / "prototypes" / "war_room.html").read_text(encoding="utf-8")
+    html = re.sub(r"<!--.*?-->", "", html, flags=re.S)
+    html = re.sub(r"<details.*?</details>", "", html, flags=re.S)
+    gloss = re.search(r'<section id="glossary"[^>]*>(.*?)</section>', html, re.S).group(1)
+    assert len(re.findall(r"<dt>", gloss)) <= 6, "the glossary is longer than six entries"
+    words = re.sub(r"<[^>]+>", " ", gloss).split()
+    assert len(words) <= 110, f"the glossary is {len(words)} words, over 110"
+    block = r"<script\b[^>]*>(.*?)</script\b[^>]*>"
+    markup = re.sub(r"<style.*?</style>", "", re.sub(block, "", html, flags=re.S | re.I), flags=re.S)
+    script = "".join(re.findall(block, html, flags=re.S | re.I))
+    script = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
+    script = re.sub(r"(?m)\s//[^\n]*$", "", script)
+    shown = (markup + "\n" + "\n".join(re.findall(r"'((?:[^'\\\n]|\\.)*)'", script))).lower()
+    hits = [t for t in _MAP_JARGON if re.search(r"(?<![a-z])" + re.escape(t), shown)] + re.findall(r"\bvar\b", shown)
+    assert not hits, f"specialist words on the map: {hits}"
+    rng = np.random.default_rng(15)
+    idx = pd.bdate_range("2023-01-02", periods=420)
+    mkt = rng.normal(0.0004, 0.010, 420)
+    rets = pd.DataFrame({n: (0.5 + 0.25 * k) * mkt + rng.normal(0, 0.006, 420)
+                         for k, n in enumerate("ABCD")}, index=idx)
+    orig = tp.fetch_prices
+    try:
+        tp.fetch_prices = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline"))
+        pl = tp.build_map_payload(rets, pd.Series(0.25, index=list("ABCD")), list("ABCD"), False)
+    finally:
+        tp.fetch_prices = orig
+    lead = re.sub(r"<details.*?</details>", "", pl["footnote"], flags=re.S).lower()
+    assert not [t for t in _MAP_JARGON if t in lead], f"the footnote's lead is jargon: {lead}"
+    assert re.fullmatch(r"Live \u00b7 Yahoo daily closes \u00b7 \d+ days of history", pl["provenance"]), pl["provenance"]
+
+
+def test_the_pairing_receipt_appears_when_the_run_ends_and_says_only_what_the_payload_says():
+    """John, 2026-12-04: once the simulation is done playing out, a card in the
+    empty bottom-left of the side panel "will show and explain the pairing in
+    super simple words, kind of like a receipt". It sits after the overlay
+    switches and before the footnote, stays hidden at load and when a run
+    starts, shows when the trails finish (at once under reduced motion), and
+    every figure is the payload's: the flyer's weight, the anchor effect with
+    its sign in words, the days tested. Names go through esc()."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    root = pathlib.Path(__file__).resolve().parent.parent
+    html = (root / "prototypes" / "war_room.html").read_text(encoding="utf-8")
+    side = html[html.index('<aside class="side'):html.index("</aside>")]
+    tag = re.search(r'<div[^>]*id="pairReceipt"[^>]*>', side)
+    assert tag and " hidden" in tag.group(0), "no hidden #pairReceipt in the side panel"
+    assert side.index('id="pairReceipt"') < side.index('class="foot"'), "the receipt belongs above the footnote"
+    assert side.index('id="pairReceipt"') > side.index('id="tgLinks"'), "the receipt belongs under the switches"
+    run = html[html.index("function runSimulation"):html.index("/* ---------- events")]
+    assert run.index("hideReceipt()") < run.index("simulate("), "a new run must hide the old receipt first"
+    assert run.count("showReceipt()") == 2, "the receipt shows when the trails end, and at once under reduced motion"
+    assert re.search(r"else \{[^}]*drawTrails\(1\);[^}]*showReceipt\(\)", run), "not in the trail's final branch"
+    assert re.search(r"S\.reduced\) \{[^}]*showReceipt\(\)", run), "not in the reduced-motion branch"
+    fn = _map_function("receiptHTML")
+    assert not [n for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", re.sub(r"'[^']*'", "", fn))
+                if n not in ("0", "0.5", "1", "100")], "the receipt types in a number"
+    node = shutil.which("node")
+    if not node:
+        print("[skip] node not on PATH - receipt behaviour not run")
+        return
+    js = _map_function("esc") + fn + """
+const out = {};
+const live = { fl: '<b>NVDA', an: 'GLD', real: { cushion: 0.274, nDays: 1234 } };
+out.pos = receiptHTML(live, { w: 0.22 }, 0.274);
+out.neg = receiptHTML(live, { w: 0.22 }, -0.031);
+out.demo = receiptHTML({ fl: 'A', an: 'B' }, { w: 0.5 }, 0.1);
+console.log(JSON.stringify(out));"""
+    js = js.replace("function esc", "var DEMO = {}; const PAIR_RUNS = 10000;\nfunction esc", 1)
+    r = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-500:]
+    o = json.loads(r.stdout)
+    t = {k: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", v)) for k, v in o.items()}
+    assert "&lt;b&gt;NVDA" in o["pos"] and "<b>NVDA" not in o["pos"], "a name reached the card as markup"
+    assert "22% of the money" in t["pos"] and "78% of the money" in t["pos"] and "Half each" in t["pos"]
+    assert "27.4 points smaller" in t["pos"] and "1,234" in t["pos"] and "Real trading days tested" in t["pos"]
+    assert "Your pairing, in plain words" in t["pos"] and "Past results, not a promise" in t["pos"]
+    assert "3.1 points bigger" in t["neg"] and "did not soften" in t["neg"] and "smaller" not in t["neg"]
+    assert "Simulated runs" in t["demo"] and "10,000" in t["demo"]
 
 
 def test_the_pairing_never_shows_pp_or_percent_for_a_points_gap():

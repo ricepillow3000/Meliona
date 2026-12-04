@@ -41,7 +41,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ channel: '
 const out = [];
 for (const spec of widthArg.split(',')) {
   const phone = spec.startsWith('m'), width = Number(spec.replace('m', ''));
-  const ctx = await browser.newContext({ viewport: { width, height: 820 },
+  const ctx = await browser.newContext({ viewport: { width, height: 820 }, reducedMotion: 'reduce',
     ...(phone ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
   const errors = [];
@@ -115,6 +115,34 @@ for (const spec of widthArg.split(',')) {
     if (document.getElementById('tip').style.display === 'block') found.push('explain tooltip shows outside the map');
     document.getElementById('tip').style.display = 'none';
     S.explain = wasExplain;
+    const rc = document.getElementById('pairReceipt');
+    if (!rc) found.push('receipt: there is no #pairReceipt');
+    else if (!DEMO.pairs.length) {
+      if (!rc.hidden) found.push('receipt: shown with no pairs');
+    } else {
+      const sideEl = document.querySelector(panels.side);
+      const figures = () => {
+        const pr = DEMO.pairs[S.selPair], w = pr.wFlyer, cu = pr.real.cushion;
+        return [`${Math.round(w * 100)}% of the money`, `${Math.round((1 - w) * 100)}% of the money`,
+          `${Math.abs(cu * 100).toFixed(1)} points ${cu >= 0 ? 'smaller' : 'bigger'}`, pr.real.nDays.toLocaleString('en-US'), pr.fl, pr.an];
+      };
+      const readReceipt = (tag) => {
+        if (rc.hidden || rc.getBoundingClientRect().height < 40) { found.push(`receipt${tag}: not shown after the run`); return; }
+        const t = rc.innerText;
+        for (const f of figures()) if (!t.includes(f)) found.push(`receipt${tag}: "${f}" is not on the card`);
+      };
+      readReceipt('');
+      sideEl.scrollTop = 0;
+      const rr = box(rc), sb = box(sideEl);
+      if (rr.l < sb.l - 1 || rr.r > sb.r + 1 || rr.b > sb.b + 1) found.push('receipt: spills out of the side panel');
+      if (rr.r > innerWidth + 1) found.push('receipt: runs off the frame');
+      for (const el of sideEl.children) if (el !== rc && !el.hidden && hit(rr, box(el)) > 4) found.push(`receipt overlaps .${el.className || el.tagName}`);
+      for (const k of ['hud', 'inspector', 'chips']) if (hit(rr, P[k]) > 4) found.push(`receipt overlaps ${k}`);
+      if (getComputedStyle(sideEl).position === 'absolute' && innerWidth >= 1476 && sideEl.scrollHeight > sideEl.clientHeight + 1)
+        found.push(`receipt: the side panel needs scrolling (${sideEl.scrollHeight} of ${sideEl.clientHeight})`);
+      const rows = [...document.querySelectorAll('.srow')];
+      if (rows.length > 1) { rows[rows.length - 1].click(); readReceipt(' (other pair)'); rows.find((r) => r.dataset.i === '0')?.click(); }
+    }
     // Explain opens the glossary under itself: it must appear on a click alone, in view, inside the
     // side panel, without pushing anything sideways (John, 2026-10-19: "a dead button")
     document.getElementById('btnExplain').click();
@@ -132,6 +160,33 @@ for (const spec of widthArg.split(',')) {
     return { plot: [Math.round(pw_), Math.round(ph)], found };
   }, phone);
   out.push({ width: spec, ...m, errors });
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext({ viewport: { width: 1476, height: 820 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(pagePath).href);
+  await page.waitForFunction(() => typeof S !== 'undefined' && S.cloud);
+  const found = [];
+  if (!(await page.evaluate(() => !!document.getElementById('pairReceipt')))) found.push('receipt: there is no #pairReceipt');
+  else if (await page.evaluate(() => DEMO.pairs.length)) {
+    const state = () => page.evaluate(() => ({ hidden: document.getElementById('pairReceipt').hidden, busy: document.getElementById('btnRun').disabled }));
+    let s = await state();
+    if (!s.busy || !s.hidden) found.push(`receipt: during the boot run hidden=${s.hidden} busy=${s.busy}`);
+    await page.waitForFunction(() => !document.getElementById('btnRun').disabled, null, { timeout: 15000 });
+    s = await state();
+    if (s.hidden) found.push('receipt: not shown when the trails ended');
+    await page.click('#btnRun');
+    await page.waitForTimeout(300);
+    s = await state();
+    if (!s.hidden) found.push('receipt: still shown while a new run plays');
+    await page.waitForFunction(() => !document.getElementById('btnRun').disabled, null, { timeout: 15000 });
+    s = await state();
+    if (s.hidden) found.push('receipt: not shown after the second run');
+  }
+  out.push({ width: '1476 (motion on, receipt life)', found, errors });
   await ctx.close();
 }
 await browser.close();

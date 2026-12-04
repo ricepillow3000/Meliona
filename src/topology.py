@@ -160,21 +160,20 @@ def build_map_payload(returns: pd.DataFrame, weights: pd.Series,
         "days": days,
         "domain": domain,
         "live": True,
-        "provenance": f"Live · Yahoo daily closes · {cal['n_obs']} days fitted",
+        "provenance": f"Live · Yahoo daily closes · {cal['n_obs']} days of history",
         # John, 2026-11-09: "simplify this for non technical users". A
         # plain-words lead anyone can read; the full model statement, the
         # disclosure an interviewer checks, stays one click away.
         "footnote": (
-            "<b>How it is drawn:</b> fitted to this book's own past "
+            "<b>How it is drawn:</b> from this portfolio's own past "
             f"({cal['n_obs']} days of it). "
-            + (f"Tested on that past, the rings were too tight, so they are "
-               f"widened x{cal['dispersion']['k']:.2f} until they held what "
-               "really happened. "
+            + (f"Rings widened x{cal['dispersion']['k']:.2f}: a test on that "
+               "past found them too tight. "
                if cal["dispersion"].get("measured") and cal["dispersion"]["k"] > 1.0
                else "")
-            + "Stressed makes every shock 1.4x bigger and Calm 0.7x: a set "
-            "rule, not data. The danger line is a set rule too: three times "
-            "today's swings, or a beta 0.8 further out."
+            + "Stressed makes shocks 1.4x bigger, Calm 0.7x. The danger "
+            "line is 3 times today's swings or a market link 0.8 higher. "
+            "Set rules, not data."
             "<details><summary>The maths, for specialists</summary>"
             "<b>State model:</b> OU beta and log-OU volatility, calibrated "
             f"by AR(1) on rolling windows of the book's own daily returns "

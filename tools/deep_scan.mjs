@@ -614,7 +614,7 @@ async function mapQuick(preset) {
                           null, { timeout: LIMIT }).catch(() => {});
   const m = await f.evaluate(() => ({ es: document.getElementById('hudES').textContent, v: document.getElementById('hudVaR').textContent,
     br: document.getElementById('hudTail').textContent, prov: document.getElementById('provTag').textContent,
-    body: document.body.innerText, units: (document.getElementById('mapSummary').textContent.match(/plots (\d+) assets/) || [])[1] }));
+    body: document.body.innerText, units: (document.getElementById('mapSummary').textContent.match(/plots (\d+) names/) || [])[1] }));
   const ink = (await inkOf(f)).reduce((a, x) => a + Math.max(x, 0), 0);
   const es = pct(m.es), v = pct(m.v), br = pct(m.br);
   ok(Number.isFinite(es) && Math.abs(es) >= Math.abs(v) && br >= 0 && br <= 100 && ink > 0
@@ -650,7 +650,7 @@ async function mapAudit(side) {
   }
   const mean = c => runs[c].reduce((a, x) => a + Math.abs(x), 0) / 3;
   const order = mean('calm') <= mean('base') + 0.3 && mean('base') <= mean('stress') + 0.3;
-  say(order ? 'PASS' : 'WARN', `map [${side}]: calm <= baseline <= stressed`,
+  say(order ? 'PASS' : 'WARN', `map [${side}]: calm <= normal <= stressed`,
       `${mean('calm').toFixed(1)} / ${mean('base').toFixed(1)} / ${mean('stress').toFixed(1)}% ES`);
   await f.selectOption('#selCal', 'base');
   await f.waitForFunction(() => !document.getElementById('btnRun').disabled, null, { timeout: LIMIT });
@@ -673,7 +673,7 @@ async function mapAudit(side) {
   await page.mouse.move(cx, cy); await page.waitForTimeout(250);
   const tip = await f.evaluate(() => getComputedStyle(document.getElementById('tip')).display !== 'none'
     ? document.getElementById('tip').innerText : '');
-  ok(/β/.test(tip) && /VaR95/.test(tip), `map [${side}]: hover reads the terrain`, tip.replace(/\s+/g, ' ').slice(0, 120));
+  ok(/market link/i.test(tip) && /bad day/i.test(tip), `map [${side}]: hover reads the terrain`, tip.replace(/\s+/g, ' ').slice(0, 120));
   // A click alone must show something: the button once only switched on
   // hover-reading over the plot, so a click with no hover looked dead (John,
   // 2026-10-19). The glossary opens under it, inside the frame's view.
@@ -689,7 +689,7 @@ async function mapAudit(side) {
      `${gl.words.replace(/\s+/g, ' ')}`);
   await page.mouse.move(cx + 3, cy + 3); await page.waitForTimeout(250);
   const ex = await f.evaluate(() => ({ t: document.getElementById('tip').innerText }));
-  ok(/explain mode/i.test(ex.t), `map [${side}]: explain mode names what is under the cursor`, ex.t.replace(/\s+/g, ' ').slice(0, 120));
+  ok(/explain is on/i.test(ex.t), `map [${side}]: explain mode names what is under the cursor`, ex.t.replace(/\s+/g, ' ').slice(0, 120));
   await f.click('#btnExplain');
   const shut = await f.evaluate(() => document.getElementById('glossary').hidden);
   ok(shut, `map [${side}]: a second click closes the glossary`);
@@ -698,7 +698,7 @@ async function mapAudit(side) {
   for (let i = 0; i < rows; i++) {
     await f.locator('.srow').nth(i).click(); await page.waitForTimeout(200);
     const d = await f.evaluate(() => document.getElementById('detail').innerText);
-    ok(!/NaN|undefined|Infinity/.test(d) && /ES 97\.5/.test(d), `map [${side}]: pairing ${i + 1} of ${rows} opens a finite detail`,
+    ok(!/NaN|undefined|Infinity/.test(d) && /Bad-day loss/.test(d), `map [${side}]: pairing ${i + 1} of ${rows} opens a finite detail`,
        d.split('\n').slice(0, 3).join(' ').slice(0, 90));
   }
   await shot(`05-map-${side}`);
