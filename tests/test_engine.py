@@ -7329,7 +7329,9 @@ def test_every_link_to_the_code_uses_the_repos_name_today():
     """John renamed the repo to Meliona (2026-11-30). GitHub forwards an old
     name only until another repo takes it, so every link and badge says
     ricepillow3000/Meliona. The site's railway.app address and Railway's own
-    label for the service keep the first name: those live on Railway."""
+    label for the service keep the first name: those live on Railway. My
+    vault, ricepillow3000/second-brain-vault, is another repo, not an old name:
+    the session hook names it to find it."""
     import re
 
     import hero
@@ -7350,7 +7352,7 @@ def test_every_link_to_the_code_uses_the_repos_name_today():
         scanned += 1
         for n, ln in enumerate(text.splitlines(), 1):
             ln = ln.replace(railway_label, "")
-            if any(o in ln for o in old) or set(owned.findall(ln)) - {"Meliona", "meliona"}:
+            if any(o in ln for o in old) or set(owned.findall(ln)) - {"Meliona", "meliona", "second-brain-vault"}:
                 offenders.append(f"{path.relative_to(root)}:{n}")
     assert scanned > 60, f"only {scanned} files read - the scan is not seeing the repo"
     assert not offenders, ("the repo is ricepillow3000/Meliona now - write that name, "
@@ -9052,6 +9054,84 @@ def test_no_test_hides_below_the_script_runner():
     src = open(__file__, encoding="utf-8").read()
     below = src[src.index('\nif __name__ == "__main__":'):]
     assert "\ndef test_" not in below, "a test below the __main__ block never runs"
+
+
+def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_is_none():
+    """CodeRabbit on #117: a vault with Memory-Bridge.md but no gate installer
+    stopped the search, so a later vault's installer was never run and no warning
+    was printed. A fresh clone then committed with no coin flip."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        repo = tmp / "work" / "Meliona"
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copy(root / ".claude" / "hooks" / "session-start.sh", repo / ".claude" / "hooks")
+        (repo / ".claude" / "workflow.md").write_text("rules\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        near = tmp / "work" / "second-brain-vault" / "90-System"
+        near.mkdir(parents=True)
+        (near / "Memory-Bridge.md").write_text("bridge\n", encoding="utf-8")
+        far = tmp / "home" / "second-brain-vault" / "90-System" / "Automation" / "git-gate"
+        far.mkdir(parents=True)
+        for vault in (near.parent, far.parent.parent.parent):
+            subprocess.run(["git", "init", "-q", str(vault)], check=True)
+            subprocess.run(["git", "-C", str(vault), "remote", "add", "origin",
+                            "https://github.com/ricepillow3000/second-brain-vault.git"], check=True)
+        (far / "install.py").write_text(
+            "import pathlib, subprocess, sys\n"
+            "h = subprocess.run(['git', '-C', sys.argv[1], 'rev-parse', '--git-path', 'hooks'],"
+            " capture_output=True, text=True).stdout.strip()\n"
+            "pathlib.Path(sys.argv[1], h).mkdir(parents=True, exist_ok=True)\n"
+            "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n"
+            "pathlib.Path(sys.argv[1], h, 'commit-msg').write_text('exec python3 gate.py')\n", encoding="utf-8")
+
+        def start():
+            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
+            return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
+                                  capture_output=True, text=True).stdout
+
+        out = start()
+        gate = repo / ".git" / "hooks" / "gate.py"
+        assert gate.exists(), "the hook stopped at the vault without an installer and never ran the later one"
+        assert "git gate is not installed" not in out and "rules" in out, "a run that installed the gate must stay quiet"
+        gate.unlink()
+        installer = far / "install.py"
+        good = installer.read_text(encoding="utf-8")
+        installer.write_text("pass\n", encoding="utf-8")
+        assert "git gate is not installed" in start(), "an installer that left no gate.py must still get a warning"
+        installer.write_text(good, encoding="utf-8")
+        start()
+        assert gate.exists()
+        (gate.parent / "commit-msg").unlink()
+        assert "git gate is not installed" not in start() and "gate.py" in (gate.parent / "commit-msg").read_text(), \
+            "a gate.py that no commit-msg hook calls is not installed: the hook must run the installer again"
+        gate.unlink()
+        (gate.parent / "commit-msg").unlink()
+        for elsewhere in ("https://github.com/notricepillow3000/second-brain-vault",
+                          "https://example.invalid/ricepillow3000/second-brain-vault.git"):
+            subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin", elsewhere], check=True)
+            start()
+            assert not gate.exists(), f"an installer in a folder that is not my vault on github.com ({elsewhere}) must never run"
+        shutil.rmtree(far)
+        assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
+
+
+def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
+    """CodeRabbit on #117: the builder trusted a gate that might not be there,
+    and CLAUDE.md gave a hand-made squash two different coins."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    builder = (root / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
+    assert "git rev-parse --git-path hooks" in builder and "stop and tell John" in builder, \
+        "builder.md: before the first commit, check gate.py is in the hooks folder, or stop and tell John"
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
+    assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
+        "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
 
 
 if __name__ == "__main__":
