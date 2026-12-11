@@ -9,6 +9,9 @@ for vault in . ../second-brain-vault ../../Vault "$HOME/Claude/Vault" "$HOME/sec
 done
 hooks="$(git rev-parse --git-path hooks 2>/dev/null)"
 [ -f "$hooks/gate.py" ] || [ -z "$gate" ] || python3 "$gate" . >/dev/null 2>&1
+if [ -n "$hooks" ] && [ -f .claude/hooks/coin-flip.py ] && [ ! -f "$hooks/gate.py" ] && [ ! -f "$hooks/commit-msg" ]; then
+  mkdir -p "$hooks" && cp .claude/hooks/coin-flip.py "$hooks/coin-flip.py" && cp .claude/hooks/commit-msg.sh "$hooks/commit-msg" && chmod +x "$hooks/commit-msg"
+fi
 [ -f "$hooks/gate.py" ] || echo "My git gate is not installed here. Install it before the first commit."
 cat .claude/workflow.md
 if [ -n "$found" ]; then
