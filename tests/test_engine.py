@@ -9060,6 +9060,7 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
     """CodeRabbit on #117: a vault with Memory-Bridge.md but no gate installer
     stopped the search, so a later vault's installer was never run and no warning
     was printed. A fresh clone then committed with no coin flip."""
+    import os
     import shutil
     import subprocess
     import tempfile
@@ -9086,10 +9087,11 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             "h = subprocess.run(['git', '-C', sys.argv[1], 'rev-parse', '--git-path', 'hooks'],"
             " capture_output=True, text=True).stdout.strip()\n"
             "pathlib.Path(sys.argv[1], h).mkdir(parents=True, exist_ok=True)\n"
-            "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n", encoding="utf-8")
+            "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n"
+            "pathlib.Path(sys.argv[1], h, 'commit-msg').write_text('exec python3 gate.py')\n", encoding="utf-8")
 
         def start():
-            env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
+            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
             return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
@@ -9103,10 +9105,18 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
         installer.write_text("pass\n", encoding="utf-8")
         assert "git gate is not installed" in start(), "an installer that left no gate.py must still get a warning"
         installer.write_text(good, encoding="utf-8")
-        subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
-                        "https://github.com/notricepillow3000/second-brain-vault"], check=True)
         start()
-        assert not gate.exists(), "an installer in a folder that only looks like my vault (wrong remote) must never run"
+        assert gate.exists()
+        (gate.parent / "commit-msg").unlink()
+        assert "git gate is not installed" not in start() and "gate.py" in (gate.parent / "commit-msg").read_text(), \
+            "a gate.py that no commit-msg hook calls is not installed: the hook must run the installer again"
+        gate.unlink()
+        (gate.parent / "commit-msg").unlink()
+        for elsewhere in ("https://github.com/notricepillow3000/second-brain-vault",
+                          "https://example.invalid/ricepillow3000/second-brain-vault.git"):
+            subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin", elsewhere], check=True)
+            start()
+            assert not gate.exists(), f"an installer in a folder that is not my vault on github.com ({elsewhere}) must never run"
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 
