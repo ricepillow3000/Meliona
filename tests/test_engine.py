@@ -9054,6 +9054,60 @@ def test_no_test_hides_below_the_script_runner():
     assert "\ndef test_" not in below, "a test below the __main__ block never runs"
 
 
+def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_is_none():
+    """CodeRabbit on #117: a vault with Memory-Bridge.md but no gate installer
+    stopped the search, so a later vault's installer was never run and no warning
+    was printed. A fresh clone then committed with no coin flip."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        repo = tmp / "work" / "Meliona"
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copy(root / ".claude" / "hooks" / "session-start.sh", repo / ".claude" / "hooks")
+        (repo / ".claude" / "workflow.md").write_text("rules\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        near = tmp / "work" / "second-brain-vault" / "90-System"
+        near.mkdir(parents=True)
+        (near / "Memory-Bridge.md").write_text("bridge\n", encoding="utf-8")
+        far = tmp / "home" / "second-brain-vault" / "90-System" / "Automation" / "git-gate"
+        far.mkdir(parents=True)
+        (far / "install.py").write_text(
+            "import pathlib, subprocess, sys\n"
+            "h = subprocess.run(['git', '-C', sys.argv[1], 'rev-parse', '--git-path', 'hooks'],"
+            " capture_output=True, text=True).stdout.strip()\n"
+            "pathlib.Path(sys.argv[1], h).mkdir(parents=True, exist_ok=True)\n"
+            "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n", encoding="utf-8")
+
+        def start():
+            env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
+            return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
+                                  capture_output=True, text=True).stdout
+
+        start()
+        gate = repo / ".git" / "hooks" / "gate.py"
+        assert gate.exists(), "the hook stopped at the vault without an installer and never ran the later one"
+        gate.unlink()
+        shutil.rmtree(far)
+        assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
+
+
+def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
+    """CodeRabbit on #117: the builder trusted a gate that might not be there,
+    and CLAUDE.md gave a hand-made squash two different coins."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    builder = (root / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
+    assert "git rev-parse --git-path hooks" in builder and "stop and tell John" in builder, \
+        "builder.md: before the first commit, check gate.py is in the hooks folder, or stop and tell John"
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
+    assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
+        "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
+
+
 if __name__ == "__main__":
     import sys
 

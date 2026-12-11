@@ -2,15 +2,14 @@
 set -uo pipefail
 cd "${CLAUDE_PROJECT_DIR:-.}"
 found=""
+gate=""
 for vault in . ../second-brain-vault ../../Vault "$HOME/Claude/Vault" "$HOME/second-brain-vault"; do
-  [ -f "$vault/90-System/Memory-Bridge.md" ] || continue
-  found="$(cd "$vault" && pwd)"
-  gate="$vault/90-System/Automation/git-gate/install.py"
-  if [ -f "$gate" ]; then
-    [ -f "$(git rev-parse --git-path hooks 2>/dev/null)/gate.py" ] || python3 "$gate" . >/dev/null 2>&1 || echo "My git gate did not install here. Install it before the first commit."
-  fi
-  break
+  [ -z "$found" ] && [ -f "$vault/90-System/Memory-Bridge.md" ] && found="$(cd "$vault" && pwd)"
+  [ -z "$gate" ] && [ -f "$vault/90-System/Automation/git-gate/install.py" ] && gate="$vault/90-System/Automation/git-gate/install.py"
 done
+if [ ! -f "$(git rev-parse --git-path hooks 2>/dev/null)/gate.py" ]; then
+  { [ -n "$gate" ] && python3 "$gate" . >/dev/null 2>&1; } || echo "My git gate is not installed here. Install it before the first commit."
+fi
 cat .claude/workflow.md
 if [ -n "$found" ]; then
   echo "My Obsidian vault is at $found. Before working, read its 90-System/Memory-Bridge.md (Protocol and Current focus) and 10-Projects/Repos.md. Before ending, update this repo's note and its Repos.md row there."
