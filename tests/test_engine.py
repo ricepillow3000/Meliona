@@ -7329,7 +7329,9 @@ def test_every_link_to_the_code_uses_the_repos_name_today():
     """John renamed the repo to Meliona (2026-11-30). GitHub forwards an old
     name only until another repo takes it, so every link and badge says
     ricepillow3000/Meliona. The site's railway.app address and Railway's own
-    label for the service keep the first name: those live on Railway."""
+    label for the service keep the first name: those live on Railway. My
+    vault, ricepillow3000/second-brain-vault, is another repo, not an old name:
+    the session hook names it to find it."""
     import re
 
     import hero
@@ -7350,7 +7352,7 @@ def test_every_link_to_the_code_uses_the_repos_name_today():
         scanned += 1
         for n, ln in enumerate(text.splitlines(), 1):
             ln = ln.replace(railway_label, "")
-            if any(o in ln for o in old) or set(owned.findall(ln)) - {"Meliona", "meliona"}:
+            if any(o in ln for o in old) or set(owned.findall(ln)) - {"Meliona", "meliona", "second-brain-vault"}:
                 offenders.append(f"{path.relative_to(root)}:{n}")
     assert scanned > 60, f"only {scanned} files read - the scan is not seeing the repo"
     assert not offenders, ("the repo is ricepillow3000/Meliona now - write that name, "
