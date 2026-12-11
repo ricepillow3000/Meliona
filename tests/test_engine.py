@@ -9075,6 +9075,10 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
         (near / "Memory-Bridge.md").write_text("bridge\n", encoding="utf-8")
         far = tmp / "home" / "second-brain-vault" / "90-System" / "Automation" / "git-gate"
         far.mkdir(parents=True)
+        for vault in (near.parent, far.parent.parent.parent):
+            subprocess.run(["git", "init", "-q", str(vault)], check=True)
+            subprocess.run(["git", "-C", str(vault), "remote", "add", "origin",
+                            "https://github.com/ricepillow3000/second-brain-vault.git"], check=True)
         (far / "install.py").write_text(
             "import pathlib, subprocess, sys\n"
             "h = subprocess.run(['git', '-C', sys.argv[1], 'rev-parse', '--git-path', 'hooks'],"
@@ -9097,6 +9101,10 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
         installer.write_text("pass\n", encoding="utf-8")
         assert "git gate is not installed" in start(), "an installer that left no gate.py must still get a warning"
         installer.write_text(good, encoding="utf-8")
+        subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
+                        "https://github.com/someone/second-brain-vault"], check=True)
+        start()
+        assert not gate.exists(), "an installer in a folder that only looks like my vault (wrong remote) must never run"
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 
