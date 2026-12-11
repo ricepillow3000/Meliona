@@ -9087,10 +9087,16 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
-        start()
+        out = start()
         gate = repo / ".git" / "hooks" / "gate.py"
         assert gate.exists(), "the hook stopped at the vault without an installer and never ran the later one"
+        assert "git gate is not installed" not in out and "rules" in out, "a run that installed the gate must stay quiet"
         gate.unlink()
+        installer = far / "install.py"
+        good = installer.read_text(encoding="utf-8")
+        installer.write_text("pass\n", encoding="utf-8")
+        assert "git gate is not installed" in start(), "an installer that left no gate.py must still get a warning"
+        installer.write_text(good, encoding="utf-8")
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 

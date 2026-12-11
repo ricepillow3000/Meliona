@@ -7,9 +7,9 @@ for vault in . ../second-brain-vault ../../Vault "$HOME/Claude/Vault" "$HOME/sec
   [ -z "$found" ] && [ -f "$vault/90-System/Memory-Bridge.md" ] && found="$(cd "$vault" && pwd)"
   [ -z "$gate" ] && [ -f "$vault/90-System/Automation/git-gate/install.py" ] && gate="$vault/90-System/Automation/git-gate/install.py"
 done
-if [ ! -f "$(git rev-parse --git-path hooks 2>/dev/null)/gate.py" ]; then
-  { [ -n "$gate" ] && python3 "$gate" . >/dev/null 2>&1; } || echo "My git gate is not installed here. Install it before the first commit."
-fi
+hooks="$(git rev-parse --git-path hooks 2>/dev/null)"
+[ -f "$hooks/gate.py" ] || [ -z "$gate" ] || python3 "$gate" . >/dev/null 2>&1
+[ -f "$hooks/gate.py" ] || echo "My git gate is not installed here. Install it before the first commit."
 cat .claude/workflow.md
 if [ -n "$found" ]; then
   echo "My Obsidian vault is at $found. Before working, read its 90-System/Memory-Bridge.md (Protocol and Current focus) and 10-Projects/Repos.md. Before ending, update this repo's note and its Repos.md row there."
