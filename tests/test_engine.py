@@ -9102,7 +9102,7 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
         assert "git gate is not installed" in start(), "an installer that left no gate.py must still get a warning"
         installer.write_text(good, encoding="utf-8")
         subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
-                        "https://github.com/someone/second-brain-vault"], check=True)
+                        "https://github.com/notricepillow3000/second-brain-vault"], check=True)
         start()
         assert not gate.exists(), "an installer in a folder that only looks like my vault (wrong remote) must never run"
         shutil.rmtree(far)

@@ -4,7 +4,7 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 found=""
 gate=""
 for vault in . ../second-brain-vault ../../Vault "$HOME/Claude/Vault" "$HOME/second-brain-vault"; do
-  git -C "$vault" remote get-url origin 2>/dev/null | grep -qiE 'ricepillow3000/second-brain-vault(\.git)?$' || continue
+  git -C "$vault" remote get-url origin 2>/dev/null | grep -qiE '[/:]ricepillow3000/second-brain-vault(\.git)?$' || continue
   [ -z "$found" ] && [ -f "$vault/90-System/Memory-Bridge.md" ] && found="$(cd "$vault" && pwd)"
   [ -z "$gate" ] && [ -f "$vault/90-System/Automation/git-gate/install.py" ] && gate="$vault/90-System/Automation/git-gate/install.py"
 done
