@@ -33,7 +33,7 @@ streamlit==1.67.0     # PINNED to the audited line. Unpinned, the host resolved
 pillow==13.0.0        # Streamlit's image library. 12.x carries 35 CVEs fixed
                        # only in 13.0.0; pip-audit in the Live audit runs with
                        # no exceptions (docs/security/SECURITY-LESSONS.md).
-plotly==7.1.0
+plotly==7.2.0
 pyarrow==26.0.1        # parquet cache read/write
 starlette==1.10.0      # serve.py's headers, rate limits and websocket cap run on
 uvicorn==0.54.0        # these three; streamlit only bounds them, so unpinned
