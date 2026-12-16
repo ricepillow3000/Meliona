@@ -7022,16 +7022,23 @@ def test_the_audits_second_source_is_fred_and_never_passes_in_silence():
             lp.second_source("^GSPC", ours)
             lp.second_source("AAPL", ours)
             lp.second_source("^GSPC", ours * 1.01)
+            lp.second_source("^GSPC", ours.shift(-1).dropna())
+            lp.second_source("^GSPC", pd.concat([ours, pd.Series([7000.0], index=[pd.Timestamp("2027-01-04")])]))
             lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+            lp.second_source("^GSPC", ours)
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
+                __import__("http.client").client.IncompleteRead(b""))
             lp.second_source("^GSPC", ours)
     finally:
         lp.urllib.request.urlopen = real
     got = lp.results[start:]
     del lp.results[start:]
-    assert asked == ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"] * 2, asked
-    assert [ok for _, ok, _ in got] == [True, False], got
+    assert asked == ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"] * 4, asked
+    assert [ok for _, ok, _ in got] == [True, False, False], f"a day's shift or a stale FRED passed: {got}"
     assert "2026-12-15" in got[0][2] and "FRED" in got[0][2], got[0]
     assert "SKIP  ^GSPC second source: FRED unreachable" in said.getvalue(), said.getvalue()
+    assert "SKIP  ^GSPC second source: FRED is behind" in said.getvalue(), said.getvalue()
+    assert said.getvalue().count("FRED unreachable") == 2, said.getvalue()
 
 
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
