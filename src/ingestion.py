@@ -422,7 +422,7 @@ def _download_close_volume(tickers: list[str], period: str,
         check_budget()
         from src.pairing import DEFENSIVE_ANCHOR_TICKERS   # here: pairing -> risk -> ingestion
         known = set(SUGGESTIONS) | set(DEFENSIVE_ANCHOR_TICKERS)
-        _hold_back_past_allowance(missing, known)
+        _hold_back_past_allowance(missing, set() if has_isin else known)
         ask = missing
         # no retry next to an isin: the name may be "empty" because yfinance
         # filed it under the isin, and asking again would add it twice

@@ -6796,6 +6796,15 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
         ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
         stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
         assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
+        ing._NEW_NAMES.clear()
+        n = len(fy.downloads)
+        try:
+            ing._download_close_volume(["AAPL", "MSFT", "US0000000AA1"], "2y")
+        except ing.NoDataError:
+            pass
+        sent = sum(len(d) for d in fy.downloads[n:])
+        assert sent and len(ing._NEW_NAMES) >= sent, (
+            f"an isin basket sent {sent} names to yahoo but spent {len(ing._NEW_NAMES)}")
 
 
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():
