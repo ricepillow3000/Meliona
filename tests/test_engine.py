@@ -4452,7 +4452,7 @@ def test_blocks_reveal_on_arrival_on_the_gpu_and_never_hide_without_script():
     # no arrival plays during the first load, when Streamlit has the blocks
     # on a short first screen before the hero's slot pushes them down
     assert "if (!ready) return;" in js and "'data-test-script-state') === 'notRunning') release()" in js
-    assert "var moved = false;" in js and "if (moved && ready && el.classList.contains('reveal-item')" in js
+    assert "moved = false;" in js and "moved = true; release()" in js and "if (moved && ready && el.classList.contains('reveal-item')" in js
     # ...measured on the page's own scroller: on the window, stMain clipped
     # every block below it first and the lead counted for nothing
     assert "new IntersectionObserver(arrive, { root: sc," in js

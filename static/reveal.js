@@ -182,7 +182,7 @@
   // pushed them far down, already landed (15 of 22, John 2026-11-13). So no
   // arrival plays until the first run has ended - or the reader moves, or
   // 12s pass - and then whatever is on screen arrives.
-  var ready = false;
+  var ready = false, moved = false;
   function release() {
     if (ready) return;
     ready = true;
@@ -201,7 +201,7 @@
     if (app && app.getAttribute('data-test-script-state') === 'notRunning') release();
   }).observe(D.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-test-script-state'] });
   ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (t) {
-    D.addEventListener(t, release, { capture: true, passive: true });
+    D.addEventListener(t, function () { moved = true; release(); }, { capture: true, passive: true });
   });
   setTimeout(release, 12000);
 
@@ -224,7 +224,7 @@
       var el = e.target;
       clearTimeout(el.__dw);
       if (e.isIntersecting) el.__dw = setTimeout(function () {
-        if (ready && el.classList.contains('reveal-item') && !el.classList.contains('is-visible')) show(el, 0);
+        if (moved && ready && el.classList.contains('reveal-item') && !el.classList.contains('is-visible')) show(el, 0);
       }, DWELL_MS);
     });
   }
