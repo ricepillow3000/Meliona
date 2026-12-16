@@ -9238,7 +9238,11 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
             assert out.returncode != 0 and last() == before and "no-verify" in out.stderr, \
                 f"refuse {skip}: skipping the hooks skips the gate and its coin"
 
-        assert commit("-mnits I kept a short message").returncode == 0, "-m with its message attached is a normal commit, not -n"
+        for fine in (["-mnits"], ["-amnesia"], ["-mno"], ["-m", "-n flag removed"], ["-m", "-nice cleanup"]):
+            assert commit(*fine).returncode == 0, f"{fine} is a normal commit: the n is message text, not -n"
+        (repo / "-n.txt").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "--", "-n.txt"], check=True, env=env)
+        assert commit("-m", "I added a file", "--", "-n.txt").returncode == 0, "a file name after -- is never a flag"
 
         tracked = repo / "f.txt"
         for n in range(16):
@@ -9247,6 +9251,7 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
             out = subprocess.run(["bash", str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
                                  capture_output=True, text=True)
             assert out.returncode == 0, f"a commit naming files after -- must work on heads and tails: {out.stderr.strip()}"
+            assert last().count("Co-Authored-By") == int("tails" in out.stderr), "with files after --, tails still lands the co-author line"
 
         hooks = repo / ".git" / "hooks"
         (hooks / "gate.py").write_text("", encoding="utf-8")
