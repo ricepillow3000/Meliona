@@ -6765,8 +6765,37 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
             raise AssertionError("a held-back name was dropped from its basket without a word")
         except ing.NoDataError as exc:
             assert "hour" in str(exc), f"the visitor is not told why: {exc}"
-        ing._download_close_volume(["QY0000"], "max")
-        assert fy.downloads[-1] == ["QY0000"], "a name let in this hour waits for its other periods"
+        ing._NEW_NAMES.clear()
+        real_hist = globals()["_fake_history"]
+        globals()["_fake_history"] = lambda t, years=2.0: (
+            __import__("yfinance.utils", fromlist=["x"]).empty_df() if t.startswith("QV")
+            else real_hist(t, years))
+        try:
+            for i in range(cap):
+                try:
+                    ing._download_close_volume([f"QV{i:04d}"], "2y")
+                except ing.NoDataError:
+                    pass
+            n = len(fy.downloads)
+            clock = ing.time.monotonic
+            ing.time.monotonic = lambda: clock() + ing.NO_DATA_TTL + 1
+            try:
+                ing._download_close_volume(["QV0000"], "2y")
+                raise AssertionError("a made-up name was asked again for free 15 minutes on")
+            except ing.NoDataError as exc:
+                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+            finally:
+                ing.time.monotonic = clock
+            assert len(fy.downloads) == n, "the same made-up names were downloaded again"
+        finally:
+            globals()["_fake_history"] = real_hist
+        ing._NEW_NAMES.clear()
+        old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+        for i in range(cap - 1):
+            ing._download_close_volume([f"QW{i:04d}"], "2y")
+        ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
+        stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+        assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
 
 
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():

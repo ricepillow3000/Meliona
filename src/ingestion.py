@@ -357,30 +357,32 @@ def _own_rows(raw: pd.DataFrame, ticker: str, alone: bool) -> pd.DataFrame:
 RETRIES = 2
 RETRY_PAUSE = 0.5
 
-# a made-up symbol is never cached, so asking for it again and again spent the
-# day's yahoo budget (security review, 2026-11-12). a name that came back empty
 NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
 
 NEW_NAMES_PER_HOUR = 100
-_NEW_NAMES: dict[str, float] = {}
+_NEW_NAMES: list[float] = []
 _NEW_LOCK = threading.Lock()
 BUSY_MSG = ("Many new symbols were looked up in the last hour, so this basket waits "
             "for now. Suggested symbols still load; try yours again within the hour.")
 
 
+class NewNamesBusy(NoDataError):
+    """this hour's lookups of unsuggested names are spent."""
+
+
 def _hold_back_past_allowance(names: list[str], known: set[str]) -> None:
-    """let unknown names in while this hour's allowance lasts. one held back
-    stops the whole basket with BUSY_MSG: dropping it quietly would cache the
+    """every yahoo lookup of an unknown name spends one of this hour's
+    allowance, so 100 an hour is at most 2,400 a day, half netguard's 5,000.
+    one held back stops the whole basket: dropping it quietly would cache the
     basket without it for hours and blame the visitor's spelling."""
     clock = time.monotonic()
     with _NEW_LOCK:
-        for name in [n for n, t in _NEW_NAMES.items() if clock - t >= 3600]:
-            del _NEW_NAMES[name]
-        new = [n for n in dict.fromkeys(names) if n not in known and n not in _NEW_NAMES]
+        _NEW_NAMES[:] = [t for t in _NEW_NAMES if clock - t < 3600]
+        new = [n for n in dict.fromkeys(names) if n not in known]
         if len(_NEW_NAMES) + len(new) > NEW_NAMES_PER_HOUR:
-            raise NoDataError(BUSY_MSG)
-        _NEW_NAMES.update(dict.fromkeys(new, clock))
+            raise NewNamesBusy(BUSY_MSG)
+        _NEW_NAMES.extend([clock] * len(new))
 
 
 def _download_close_volume(tickers: list[str], period: str,
@@ -589,7 +591,7 @@ def fetch_prices(tickers: list[str] | None = None, period: str = "2y",
 
     try:
         close, volume = _download_close_volume(tickers, period, max_age_hours, use_cache)
-    except BudgetExhausted:
+    except (BudgetExhausted, NewNamesBusy):
         # spend cap is spent: serve the stale cache instead of hammering a feed
         # that's already limiting us. the old .meta.json stays, so the page
         # still says how old it is. no cache at all = nothing honest to show.

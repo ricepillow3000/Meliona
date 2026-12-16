@@ -136,10 +136,11 @@ quietly:
 | Made-up symbols spend the day's Yahoo budget | never cached, asked for 3 times each | an all-empty download is not retried; a name that came back empty is not asked again for 15 minutes (suggested names exempt, so an outage cannot lock out a real one) | `test_made_up_symbols_cannot_spend_the_days_yahoo_budget` |
 
 **Closed 2026-12-16 (launch review):** a script inventing NEW made-up symbols on every rerun could still spend the
-web process's 5,000-request day, so suggested names went dark too. Names we don't suggest now share an hourly
-allowance (`NEW_NAMES_PER_HOUR` = 100 names an hour, at most 2,400 a day, half the budget); past it the basket waits and the
-visitor is told why, while suggested names keep the other half. It is site-wide, not per visitor (yfinance's
-threads don't say who asked), so a flood can make typed names wait up to an hour - never the suggestions
+web process's 5,000-request day, so suggested names went dark too. Every Yahoo lookup of a name we don't suggest now
+spends one of an hourly allowance (`NEW_NAMES_PER_HOUR` = 100, at most 2,400 a day, half the budget), the same made-up
+name asked again 15 minutes on included. Past it the basket waits with a plain message (or shows its saved copy, if
+it has one), and suggested names keep the other half. It is site-wide, not per visitor (yfinance's threads don't say
+who asked), so a flood can make typed names wait up to an hour - never the suggestions
 (`test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget`, mutation M60).
 
 ### 2026-11-13: full back-end audit (four cold readers: CI and supply chain, the data path, HTML/JS sinks, serve.py and netguard)
