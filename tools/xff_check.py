@@ -3,7 +3,8 @@ Does the live site tell visitors apart? serve.py counts each visitor by the
 last X-Forwarded-For hop. If Railway's edge put its own address there, every
 visitor would share one address and the 31st person at once would be refused.
 
-Two GitHub runners on two addresses run at the same time:
+Two GitHub runners on two addresses run at the same time (each waits until
+its partner's job is running, since GitHub may queue one behind the other):
   hold   opens new sessions until this address's 60-a-minute quota is used up,
          and keeps it used up;
   knock  opens one session every few seconds.
@@ -25,6 +26,7 @@ proxy in front; behind Railway's edge it changes nothing.
 
 import http.client
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -33,6 +35,7 @@ from websockets.exceptions import InvalidHandshake, InvalidStatus
 from websockets.sync.client import connect
 
 SECONDS = 150
+PARTNER_WAIT = 600
 NEW_SESSIONS_PER_MINUTE = 60
 REFUSED = 403
 
@@ -60,6 +63,39 @@ def run(site: str, seconds: float, every: float, hop: str | None) -> list[dict]:
         events.append(knock_once(site, hop))
         time.sleep(every)
     return events
+
+
+def run_jobs() -> list[dict]:
+    """this workflow run's jobs, from the GitHub API, as the runner's own token sees them."""
+    conn = http.client.HTTPSConnection("api.github.com", timeout=20)
+    try:
+        conn.request("GET", f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/jobs",
+                     headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                              "Accept": "application/vnd.github+json", "User-Agent": "xff-check"})
+        resp = conn.getresponse()
+        body = resp.read()
+        if resp.status != 200:
+            raise ValueError(f"GitHub answered {resp.status}")
+        return json.loads(body)["jobs"]
+    finally:
+        conn.close()
+
+
+def wait_for_partner(jobs, partner: str) -> str:
+    """waits until the partner job is running. empty string when it is, else why not."""
+    end = time.time() + PARTNER_WAIT
+    while True:
+        try:
+            status = next((j["status"] for j in jobs() if j["name"] == partner), "missing")
+        except (OSError, KeyError, ValueError, http.client.HTTPException) as exc:
+            return f"could not read this run's jobs ({exc})"
+        if status == "in_progress":
+            return ""
+        if status == "completed":
+            return f"{partner} already finished, so the two runners cannot overlap"
+        if time.time() >= end:
+            return f"{partner} never started within {PARTNER_WAIT}s ({status}), so nothing would overlap"
+        time.sleep(10)
 
 
 def public_ip() -> str:
@@ -106,6 +142,11 @@ def main(argv: list[str]) -> int:
         return 0 if status == "PASS" else 1
     site, out = argv[1], argv[2]
     hop = argv[argv.index("--as-hop") + 1] if "--as-hop" in argv else None
+    if "GITHUB_RUN_ID" in os.environ:
+        why = wait_for_partner(run_jobs, "runner (knock)" if mode == "hold" else "runner (hold)")
+        if why:
+            print(f"SKIP  visitors are told apart by address: {why}")
+            return 1
     events = run(site, SECONDS, 0.2 if mode == "hold" else 3.0, hop)
     ip = hop or public_ip()
     with open(out, "w", encoding="utf-8") as fh:

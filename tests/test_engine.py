@@ -7080,6 +7080,69 @@ def test_the_xff_check_fails_when_every_visitor_shares_one_address():
     assert status != "PASS" or "got in 30 of 60" in why, why
 
 
+def test_the_xff_runners_wait_for_each_other_before_knocking():
+    """The first live run (2026-12-16) queued the runners one after the other:
+    knock was done before hold began, so nothing overlapped and nothing was
+    proved. Each runner now waits until its partner's job is running, and gives
+    up out loud when the partner never starts or has already finished."""
+    from tools import xff_check as xc
+
+    class Clock:
+        now = 0.0
+
+        def time(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.now += seconds
+
+    def jobs_after(starts_at, status="in_progress"):
+        return lambda: [{"name": "runner (hold)", "status": "in_progress"},
+                        {"name": "runner (knock)", "status": status if clock.now >= starts_at else "queued"}]
+
+    real = xc.time
+    try:
+        clock = xc.time = Clock()
+        assert xc.wait_for_partner(jobs_after(95), "runner (knock)") == ""
+        assert 95 <= clock.now < 120
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(10**6), "runner (knock)")
+        assert "never started" in why and clock.now <= xc.PARTNER_WAIT + 30, why
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(0, "completed"), "runner (knock)")
+        assert "already finished" in why and clock.now == 0, why
+        clock.now = 0.0
+
+        def broken():
+            raise OSError("api down")
+        why = xc.wait_for_partner(broken, "runner (knock)")
+        assert "could not read" in why, why
+        clock.now = 0.0
+        assert "never started" in xc.wait_for_partner(lambda: [], "runner (knock)")
+    finally:
+        xc.time = real
+
+    import io
+    import os
+    import tempfile
+    from contextlib import redirect_stdout
+    asked, real_wait, real_env = [], xc.wait_for_partner, dict(os.environ)
+    real_run, real_ip = xc.run, xc.public_ip
+    try:
+        xc.run, xc.public_ip = (lambda *a: []), (lambda: "0")
+        os.environ.update(GITHUB_RUN_ID="1", GITHUB_REPOSITORY="o/r", GITHUB_TOKEN="x")
+        xc.wait_for_partner = lambda jobs, partner: asked.append(partner) or "runner (x) already finished"
+        out, said = os.path.join(tempfile.mkdtemp(), "o.json"), io.StringIO()
+        with redirect_stdout(said):
+            codes = [xc.main([mode, "http://x", out]) for mode in ("hold", "knock")]
+        assert asked == ["runner (knock)", "runner (hold)"], asked
+        assert codes == [1, 1] and said.getvalue().count("SKIP") == 2, said.getvalue()
+    finally:
+        xc.wait_for_partner, xc.run, xc.public_ip = real_wait, real_run, real_ip
+        os.environ.clear()
+        os.environ.update(real_env)
+
+
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
     """Live audit run 86 (2026-10-28): Yahoo stamps a London FX day at its local midnight, 23:00 UTC the
     evening before while Britain is on summer time. raw_chart added the meta's gmtoffset, which is only
