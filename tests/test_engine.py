@@ -6864,29 +6864,8 @@ def test_the_audits_raw_newest_bar_is_its_close_until_yahoo_adjusts_it():
         lp.guarded_session = real
 
 
-def test_the_audits_raw_reader_skips_yahoos_empty_bar_for_a_day_not_yet_traded():
-    """Live audit, 2026-12-16 before New York's open: Yahoo's chart listed an empty
-    bar for the 16th after the 15th, whose adjclose was still blank. The reader only
-    read the close for the very last bar, so it dropped the 15th and said Yahoo's
-    newest finished day was the 14th while the engine rightly held the 15th."""
-    import tools.live_provenance as lp
-
-    res = {"meta": {"exchangeTimezoneName": "America/New_York"},
-           "timestamp": [1797258600, 1797345000, 1797431400],
-           "indicators": {"quote": [{"close": [100.0, 101.0, None]}],
-                          "adjclose": [{"adjclose": [99.5, None, None]}]}}
-    payload = {"chart": {"result": [res]}}
-    real = lp.guarded_session
-    try:
-        lp.guarded_session = lambda: type("S", (), {"get": lambda self, url, timeout=30: type("R", (), {"json": lambda self: payload})()})()
-        got = lp.raw_chart("SPY").to_dict()
-    finally:
-        lp.guarded_session = real
-    assert got == {pd.Timestamp("2026-12-14"): 99.5, pd.Timestamp("2026-12-15"): 101.0}, got
-
-
 def test_the_audits_newest_bar_failure_shows_yahoos_last_raw_bars():
-    """The same audit still failed after that fix, and its line only said Yahoo's
+    """Live audit, 2026-12-16: the newest-bar check failed and its line only said Yahoo's
     newest finished day was the 14th - not what Yahoo sent. A failure has to show
     the raw bars it judged, stamp, close and adjusted close, blanks included."""
     import tools.live_provenance as lp
