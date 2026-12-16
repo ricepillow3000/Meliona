@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from src.netguard import BudgetExhausted, check_budget, guarded_session
+from src.netguard import BudgetExhausted, budget_status, check_budget, guarded_session
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
@@ -357,13 +357,47 @@ def _own_rows(raw: pd.DataFrame, ticker: str, alone: bool) -> pd.DataFrame:
 RETRIES = 2
 RETRY_PAUSE = 0.5
 
-# a made-up symbol is never cached, so asking for it again and again spent the
-# day's yahoo budget (security review, 2026-11-12). a name that came back empty
-# isn't asked for again for 15 minutes - except suggested names, so an outage
-# can't lock out a real one. made-up names that change every time can still
-# spend it; presets are warmed and cached, so they keep working.
 NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
+
+NEW_REQUESTS_PER_DAY = 2400
+REQUESTS_PER_NEW_NAME = 10
+_NEW_SPENT: list[tuple[float, int]] = []
+_NEW_LOCK = threading.Lock()
+BUSY_MSG = ("Many new symbols were looked up today, so this basket waits for now. "
+            "Suggested symbols still load; try yours again later.")
+
+
+class NewNamesBusy(NoDataError):
+    """today's requests for unsuggested names are spent."""
+
+
+def _requests_spent() -> int:
+    return budget_status()["spent"]
+
+
+def _needs_new_name_allowance(names: list[str], known: set[str]) -> int:
+    """a basket asking yahoo for any unknown name pays for every request it
+    makes from a rolling day's 2,400, half netguard's 5,000. it books a made-up
+    name's ~10 requests each up front, under the lock, so baskets running at once
+    can't all pass, and the real count is settled after. past it the whole basket
+    waits: dropping one name quietly would cache the basket without it for hours
+    and blame the visitor's spelling. returns what was booked."""
+    clock = time.monotonic()
+    with _NEW_LOCK:
+        _NEW_SPENT[:] = [(t, c) for t, c in _NEW_SPENT if clock - t < 86400]
+        if all(n in known for n in names):
+            return 0
+        booked = REQUESTS_PER_NEW_NAME * len(names)
+        if sum(c for _, c in _NEW_SPENT) + booked > NEW_REQUESTS_PER_DAY:
+            raise NewNamesBusy(BUSY_MSG)
+        _NEW_SPENT.append((clock, booked))
+        return booked
+
+
+def _spend_new_name_allowance(requests: int) -> None:
+    with _NEW_LOCK:
+        _NEW_SPENT.append((time.monotonic(), requests))
 
 
 def _download_close_volume(tickers: list[str], period: str,
@@ -403,6 +437,8 @@ def _download_close_volume(tickers: list[str], period: str,
         check_budget()
         from src.pairing import DEFENSIVE_ANCHOR_TICKERS   # here: pairing -> risk -> ingestion
         known = set(SUGGESTIONS) | set(DEFENSIVE_ANCHOR_TICKERS)
+        pays = _needs_new_name_allowance(missing, known)
+        before = _requests_spent()
         ask = missing
         # no retry next to an isin: the name may be "empty" because yfinance
         # filed it under the isin, and asking again would add it twice
@@ -435,6 +471,8 @@ def _download_close_volume(tickers: list[str], period: str,
             # nothing at all came back: an outage or all made-up - retrying won't help
             if not ask or not came_back and not attempt:
                 break
+        if pays:
+            _spend_new_name_allowance(max(0, _requests_spent() - before) - pays)
         if use_cache:
             if len(_NO_DATA) > 10_000:
                 _NO_DATA.clear()
@@ -571,7 +609,7 @@ def fetch_prices(tickers: list[str] | None = None, period: str = "2y",
 
     try:
         close, volume = _download_close_volume(tickers, period, max_age_hours, use_cache)
-    except BudgetExhausted:
+    except (BudgetExhausted, NewNamesBusy):
         # spend cap is spent: serve the stale cache instead of hammering a feed
         # that's already limiting us. the old .meta.json stays, so the page
         # still says how old it is. no cache at all = nothing honest to show.

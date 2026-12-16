@@ -10,8 +10,8 @@ Three independent cross-checks against the LIVE feed (needs Yahoo access):
    Yahoo) must agree with the US Treasury 3-month bill rate published by the
    Federal Reserve Bank of St. Louis (FRED series DTB3) to within 0.25 points.
    End of day: the newest bar the engine holds is a finished session and the
-   newest one Yahoo has (never today's live price), and US listings' newest
-   close agrees with a second vendor (Stooq) to 0.25%.
+   newest one Yahoo has (never today's live price), and the S&P 500's close
+   agrees with FRED's SP500 (S&P Dow Jones' official close) to 0.01%.
 3. Identity checks. Instruments that track the same thing must co-move the
    way they have to: SPY vs IVV (both S&P 500), GLD vs gold futures, QQQ vs
    SPY. A mislabelled or synthetic series fails these.
@@ -24,6 +24,7 @@ Three independent cross-checks against the LIVE feed (needs Yahoo access):
     python -m tools.live_provenance
 """
 
+import http.client
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -81,33 +82,37 @@ def raw_chart(symbol: str, span: str = "3mo") -> pd.Series:
     return raw
 
 
-STOOQ = {"AAPL": "aapl.us", "MSFT": "msft.us", "SPY": "spy.us", "IVV": "ivv.us",
-         "QQQ": "qqq.us", "GLD": "gld.us", "^GSPC": "^spx"}
+FRED = {"^GSPC": "SP500"}
 
 
-def second_source(sym: str, day: pd.Timestamp, close: float) -> None:
-    """The newest close from a vendor that is not Yahoo (Stooq's free daily CSV).
-    A newest bar's adjusted close is its actual close - adjustments only rescale
-    older bars - so vendors must agree on it. Stooq unreachable or asking for a
-    key is a SKIP, said out loud, never a pass."""
-    if sym not in STOOQ:
+def second_source(sym: str, mine: pd.Series) -> None:
+    """The close from a source that is not Yahoo: FRED's SP500, S&P Dow Jones'
+    official S&P 500 close, on the newest day both have, to 0.01%: both publish
+    the same number, and a looser bar let a one-day shift pass. FRED carries indexes,
+    not single stocks, so only the index gets this check. FRED unreachable is a
+    SKIP, said out loud, never a pass."""
+    if sym not in FRED:
         return
     try:
-        req = urllib.request.Request(f"https://stooq.com/q/d/l/?s={STOOQ[sym]}&i=d",
+        req = urllib.request.Request(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={FRED[sym]}",
                                      headers={"User-Agent": "meliona-audit"})
         df = pd.read_csv(urllib.request.urlopen(req, timeout=20))  # nosec B310 - fixed https URL
-        df["Date"] = pd.to_datetime(df["Date"])
-        row = df[df["Date"] == day]
-    except (OSError, ValueError, KeyError) as exc:
-        print(f"SKIP  {sym} second source: Stooq unreachable ({type(exc).__name__})", flush=True)
+        theirs = pd.Series(pd.to_numeric(df.iloc[:, 1], errors="coerce").values,
+                           index=pd.to_datetime(df.iloc[:, 0])).dropna()
+    except (OSError, ValueError, KeyError, IndexError, http.client.HTTPException) as exc:
+        print(f"SKIP  {sym} second source: FRED unreachable ({type(exc).__name__})", flush=True)
         return
-    if row.empty:
-        print(f"SKIP  {sym} second source: Stooq has no bar for {day.date()}", flush=True)
+    both = pd.concat([mine, theirs], axis=1, join="inner").dropna()
+    if both.empty:
+        print(f"SKIP  {sym} second source: FRED shares no day with the engine", flush=True)
         return
-    theirs = float(row["Close"].iloc[-1])
-    gap = abs(close / theirs - 1)
-    check(f"{sym} newest close agrees with a second vendor", gap < 0.0025,
-          f"{day.date()} Yahoo {close:.4f} vs Stooq {theirs:.4f} ({gap:.3%} apart)")
+    day, (ours, ref) = both.index[-1], both.iloc[-1]
+    if (mine.index[-1] - day).days > 4:
+        print(f"SKIP  {sym} second source: FRED is behind (newest shared day {day.date()})", flush=True)
+        return
+    gap = abs(ours / ref - 1)
+    check(f"{sym} close agrees with a second source", gap < 0.0001,
+          f"{day.date()} Yahoo {ours:.4f} vs FRED {FRED[sym]} {ref:.4f} ({gap:.3%} apart)")
 
 
 def crisis_boxes(bench: pd.Series) -> dict:
@@ -188,8 +193,7 @@ def main() -> int:
               f"engine {newest.date()} {mine.iloc[-1]:.4f}, Yahoo's newest finished "
               f"{done.index[-1].date()} {done.iloc[-1]:.4f}, last day that can be final now {final.date()}"
               + ("" if on_time else "; Yahoo's last raw bars " + str(raw.attrs.get("tail"))))
-        if not sym.endswith(ALL_DAY):
-            second_source(sym, newest, float(mine.iloc[-1]))
+        second_source(sym, mine)
         if both.empty:
             check(f"{sym} engine price == raw Yahoo chart", False, "no common dates")
             continue

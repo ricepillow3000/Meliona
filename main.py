@@ -902,22 +902,22 @@ if not st.session_state.get("_booted"):
      four tiles lift from face-down to face-forward, the headline and its
      line slide in from the left, one after another. This style block
      renders solely on the un-booted first pass, so Streamlit reruns never
-     replay the arrival. It starts .55s in, as the boot veil (which holds .3s
-     and fades over .55s) is half gone - earlier, it played behind the veil.
+     replay the arrival. It starts .2s in, as the boot veil (one .3s fade) is
+     half gone - earlier, it played behind the veil.
      Scoped to #hero so the skeleton's copies hold still;
      fill "backwards", so once landed the hover states own the transform. */
-  #hero .hero-crest { animation: lift-face .9s cubic-bezier(.2,.8,.2,1) .6s backwards; }
-  #hero .hline { animation: from-left .95s cubic-bezier(.16,1,.3,1) backwards; }
-  #hero .hline:nth-child(1) { animation-delay: .73s; }
-  #hero .hline:nth-child(2) { animation-delay: .85s; }
-  #hero .hero-sub { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.01s backwards; }
-  #hero .cta-btn { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.15s backwards; }
-  #hero .hero-ctas .cta-link { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.27s backwards; }
-  #hero .hstat { animation: lift-face .85s cubic-bezier(.2,.8,.2,1) backwards; }
-  #hero .hstat:nth-child(1) { animation-delay: .89s; }
-  #hero .hstat:nth-child(2) { animation-delay: .99s; }
-  #hero .hstat:nth-child(3) { animation-delay: 1.09s; }
-  #hero .hstat:nth-child(4) { animation-delay: 1.19s; }
+  :is(#hero) .hero-crest { animation: lift-face .9s cubic-bezier(.2,.8,.2,1) .2s backwards; }
+  :is(#hero) .hline { animation: from-left .95s cubic-bezier(.16,1,.3,1) backwards; }
+  :is(#hero) .hline:nth-child(1) { animation-delay: .33s; }
+  :is(#hero) .hline:nth-child(2) { animation-delay: .45s; }
+  :is(#hero) .hero-sub { animation: from-left .95s cubic-bezier(.16,1,.3,1) .61s backwards; }
+  :is(#hero) .cta-btn { animation: from-left .95s cubic-bezier(.16,1,.3,1) .75s backwards; }
+  :is(#hero) .hero-ctas .cta-link { animation: from-left .95s cubic-bezier(.16,1,.3,1) .87s backwards; }
+  :is(#hero) .hstat { animation: lift-face .85s cubic-bezier(.2,.8,.2,1) backwards; }
+  :is(#hero) .hstat:nth-child(1) { animation-delay: .49s; }
+  :is(#hero) .hstat:nth-child(2) { animation-delay: .59s; }
+  :is(#hero) .hstat:nth-child(3) { animation-delay: .69s; }
+  :is(#hero) .hstat:nth-child(4) { animation-delay: .79s; }
 </style>""", unsafe_allow_html=True)
 else:
     # Hold the veil's slot. Streamlit keys every element by its position, so
@@ -1057,8 +1057,7 @@ with _gungnir_zone:
         '<div class="kicker">Equal risk, two names</div>'
         '<h2 class="showcase-title">From evidence to allocation</h2>'
         '<div class="ar-rule"></div>'
-        '<div class="gungnir-sub">Above is the evidence. Below is the tool. '
-        'Pick a side, then pick your stocks.</div>'
+        '<div class="gungnir-sub">Pick a side, then pick your stocks.</div>'
         '</div>',
         unsafe_allow_html=True)
 
@@ -1144,12 +1143,6 @@ with _gungnir_zone:
         f'the money.</div>'
         f'</div>',
         unsafe_allow_html=True)
-    # The way on follows both columns: stacked on a phone, it sat between the
-    # sketch and the plaque and the equation read as an afterthought.
-    st.markdown(
-        '<div class="gungnir-go"><a href="#engine" class="cta-btn">'
-        'To the engine<span class="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path class="shaft" d="M8 1 V22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="head" d="M2.5 16.5 L8 22.5 L13.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a></div>',
-        unsafe_allow_html=True)
 
 st.markdown(
     f'<div class="engine-heading" id="engine">'
@@ -1170,12 +1163,10 @@ st.markdown(
     '<div class="orient">'
     '<div class="orient-t" role="heading" aria-level="3">How to use this page</div>'
     '<ol class="orient-l">'
-    '<li>Pick what you own: choose a starter basket, or type any ticker Yahoo '
-    'Finance carries.</li>'
-    '<li>Replay a real crisis or move the sliders, and watch the big number '
-    'move.</li>'
+    '<li>Pick a starter basket, or type any ticker.</li>'
+    '<li>Replay a real crisis or move a slider.</li>'
     '<li>Read the big number: the average loss in the worst 5 of every 100 '
-    'simulated years. Everything below it shows the working.</li>'
+    'simulated years.</li>'
     '</ol>'
     '<div class="orient-f">Nothing here is advice. Every number is computed '
     'from live end-of-day prices. Like any model, it simplifies, so read each '

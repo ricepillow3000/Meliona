@@ -88,10 +88,27 @@ BUGS = [
     ("M57", ".streamlit/config.toml", "enableAgentApi = false\n", "enableAgentApi = true\n", "a script drives the app over HTTP"),
     ("M58", ".github/workflows/agent-automerge.yml", 'if int(os.environ["SHA"][-1], 16) < 8:', 'if int(os.environ["SHA"][-1], 16) < 16:', "every merge is co-authored, no coin flip"),
     ("M59", ".github/workflows/agent-automerge.yml", "claude\\.ai/code|claude\\.com/claude-code|^claude-session:", "^claude-session:", "a Claude Code link lands on main"),
+    ("M60", "src/ingestion.py", "        if sum(c for _, c in _NEW_SPENT) + booked > NEW_REQUESTS_PER_DAY:", "        if False:", "ever-new made-up names spend the day's Yahoo budget"),
+    ("M61", "serve.py", "            addr = real[-1]", "            addr = addr", "one visitor counts as many behind Railway's changing proxy hops"),
 ]
 # only caches stay out: tests read .claude/skills and audit/ (left out, they
 # errored in every copy and were credited with every catch, 2026-11-19)
-SKIP = shutil.ignore_patterns(".git", "data", "logs", "__pycache__", "node_modules")
+def SKIP(folder: str, names: list[str]) -> set[str]:
+    """caches stay out: data/ and logs/ only at the root (a skill keeps a
+    data/ folder the tests may read), .git, __pycache__ and node_modules anywhere."""
+    out = {n for n in names if n in (".git", "__pycache__", "node_modules")}
+    if Path(folder) == ROOT:
+        out |= {n for n in names if n in ("data", "logs")}
+    return out
+
+
+def make_copy(copy: Path) -> None:
+    """the repo as the tests see it, in a temp folder. it gets its own git
+    index too: a test that asks git for the file list errored in a copy
+    without one, and the control run stopped every week (2026-12-07 on)."""
+    shutil.copytree(ROOT, copy, ignore=SKIP)
+    for cmd in (["git", "init", "-q"], ["git", "add", "-A"]):
+        subprocess.run(cmd, cwd=copy, check=True, capture_output=True)  # nosec B603 B607 - fixed argv
 
 
 def first_red(cmd: list[str], cwd: Path) -> str | None:
@@ -115,7 +132,7 @@ def control() -> str | None:
     with catching every planted bug."""
     with tempfile.TemporaryDirectory(prefix="mut-control-") as tmp:
         copy = Path(tmp) / "repo"
-        shutil.copytree(ROOT, copy, ignore=SKIP)
+        make_copy(copy)
         return tests_red(copy)
 
 
@@ -123,7 +140,7 @@ def run(bug) -> tuple[str, str | None, str]:
     bid, rel, old, new, why = bug
     with tempfile.TemporaryDirectory(prefix=f"mut-{bid}-") as tmp:
         copy = Path(tmp) / "repo"
-        shutil.copytree(ROOT, copy, ignore=SKIP)
+        make_copy(copy)
         f = copy / rel
         text = f.read_text(encoding="utf-8")
         if text.count(old) != 1:

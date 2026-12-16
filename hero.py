@@ -95,10 +95,13 @@ def hero_html(skeleton: bool = False, crest: str = "") -> str:
         head = '<div class="hero-section" id="hero">'
         cta = (f'<div class="hero-ctas"><a href="#grit-showcase" class="cta-btn">{HERO_CTA}{_CTA_ARROW}</a>'
                f'<a href="#contact" class="cta-link">{HERO_CONTACT}{_CTA_ARROW}</a></div>')
+    by = f'Built by {PERSON_NAME}, {PERSON_ROLE}'.replace("&", "&amp;")
+    by = (f'<span class="hero-by">{ink(by)}</span>' if skeleton
+          else f'<a href="#about" class="hero-by">{by}</a>')
     return (f'{head}<div class="hero-left"><div class="hero-mark"><div class="hero-crest">{crest}</div>'
             f'<div class="kicker">{kicker}</div></div>'
             f'<h1 class="hero-title">{title}</h1><div class="ar-rule"></div>'
-            f'<div class="hero-sub">{ink(HERO_SUB)}</div>{cta}</div>'
+            f'<div class="hero-sub">{ink(HERO_SUB)}</div>{cta}{by}</div>'
             f'<div class="hero-stats"><div class="hreceipt-h">{ink(HERO_RECEIPT)}</div>'
             f'<div class="hstat-list">{stats}</div></div></div>')
 

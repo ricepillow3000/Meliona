@@ -113,7 +113,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - **Section heading:** kicker, serif title, annual-report rule, then words.
 - **Ruled columns instead of boxes.**
   - Slabs and metric tiles: a 3px charcoal rule and no box.
-  - Pillars: three ruled columns under a 3px rule, divided by hairlines, always one row of three (they once wrapped to two plus an orphan, 2026-11-02).
+  - Pillars: one ruled index under a 3px rule, a row each (label left, words right, a hairline between), like the footer's contents index. They were three ruled columns (2026-11-02), which read as three look-alike cards (ME-46, 2026-12-16).
   - Tables: a receipt (the 3px rule over a hairline frame).
   - Cards keep only the house's top rule, never a full box. — LAUNCH_CHECKLIST #132.
 - **Plain-language read-out under a chart:** a hairline over it, no panel.
@@ -131,7 +131,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - It reads as one screen: the controls and the button onward are both in view.
   - The dense paragraph under the sketch is cut.
   - The plaque names the sketch's own blocks (two equal-area blocks in a 3:1 pair). — `test_gungnir_plaque_matches_its_sketch_and_its_math`.
-  - The way on ("To the engine") follows both columns, so a phone reads sketch, equation, then the button; the side picker starts on the heading's left edge. — 2026-11-19 — `test_the_slices_button_comes_after_its_sketch_and_its_plaque`.
+  - The Slice has no bridge button (ME-46, 2026-12-16): the engine heading right below it is the way on, so the page says "the engine" once. It reads sketch, then equation, and the side picker starts on the heading's left edge. Between the showcase and the engine controls the page spends at most 100 words. — `test_the_slice_reads_its_sketch_then_its_plaque_with_no_bridge_button`, `test_the_engine_is_introduced_once_in_few_words`.
 - **The Book:**
   - Its paragraph, then one ruled row per name. Each row stands under a hairline whose 3px key, over the role column, carries the role: bronze for a flyer, charcoal for an anchor, a light hairline tone for the rest. The role is set in the label voice.
   - The cards with no role and two finer settings fold into one drawer.
@@ -143,7 +143,8 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
 - **Wide content scrolls inside its own container**; full-bleed bands never cause a horizontal scrollbar.
 - **No extra hairlines, `<hr>`s or dividers.** The pair diagram is down to two circles, a dashed line and the weights. — LAUNCH_CHECKLIST #135.
 - **No section numbering** (01/02/03), **no eyebrows** that repeat the heading, **no period at the end of a title.** — 2026-11-04 — `test_visitor_copy_has_no_numbers_eyebrows_honest_or_shouting`.
-- **No identical feature cards.** The footer's sections are one contents index, not three boxes. — John, 2026-11-10 — `test_the_page_carries_none_of_the_generated_site_tells`.
+- **No identical feature cards.** The footer's sections and the Grit pillars are each one contents index, not three boxes. — John, 2026-11-10, extended to the pillars in ME-46 (2026-12-16) — `test_the_page_carries_none_of_the_generated_site_tells`.
+- **The first screen says who built it** (ME-46, 2026-12-16): one plain serif line under the hero's buttons, "Built by John Nguyen, Computer Information Systems student specializing in AI & Analytics", linking to the About block. Not the capitals label voice, held in the boot skeleton too, and the About block never fades as the glide lands. A recruiter gives the page about a minute. — `test_the_first_screen_names_who_built_it_in_plain_serif`.
 - **Keep raw HTML on one line per element**, because `st.markdown` cuts raw HTML at a blank line. — hero.py (vault Lessons #5).
 
 ## Motion and scrolling
@@ -400,6 +401,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
 ## Loading and app feel
 
 - **A skeleton from the first frame.** index.html paints the hero's own markup in transparent ink, matching the real hero within 2px. The hero lifts it when it arrives (not a timer); a 30s safety net covers the case where it never does. Shimmers run until the lift. Under reduced motion it is held still. A "Loading Meliona" label is shown. — "I was not met with a skeleton loader", 2026-10-19 — `test_the_skeleton_paints_first_and_the_hero_lifts_it`; site_check.
+- **The veil hands off in one short fade.** It lifts over .3s with no hold, the hero's first arrival starts at .2s as it thins, and the server loads scipy and yfinance at start so the first visitor does not wait on imports. — "my first load showed the skeleton a little long", ME-44 — `test_the_veil_hands_off_to_the_hero_fast`, `test_the_server_pays_the_heavy_imports_before_the_first_visitor`.
 - **Skeletons, never spinners.** A loading line is a grey shimmering block where the result will land, and its words stay. No `st.spinner`. — "blank screens and spinners" are a tell, 2026-11-10 — `test_the_page_answers_like_an_app_skeletons_taps_and_offline`; craft_check.
 - **A visible "Updating…" sign:** a bronze rail across the top plus a still "Updating…" tag. It takes no clicks and stays visible (still) under reduced motion. — "the loading wheel has no animation or no clear noticeable visual", 2026-10-19 — `test_a_running_script_is_visible_to_the_visitor`.
 - **Optimistic update:** the rail lights on the press itself, within 150ms. Stale numbers dim to .72 and are never blanked. — 2026-11-09 — craft_check `optimistic`.
@@ -726,7 +728,7 @@ How it got there (all 2026-11-05):
 
 ### 16. Grit Zone, the Slice, Crisis Conviction and the Book
 
-- **The Grit Zone's three pillars sit in one even row** (one column on a phone), with no orphan. 2026-11-02, `8d1dc98`
+- **The Grit Zone's three pillars sit in one even row** (one column on a phone), with no orphan. 2026-11-02, `8d1dc98` Superseded 2026-12-16 (ME-46): the pillars read down as one ruled index.
 - **Every Grit Zone description is accurate and traced to data.** — "all the descriptions about the grit zone consistency resilience and recovery … accurate and traced from a data source". 2026-11-04, `8b27727`
 - **The Slice keeps its flyer-and-anchor sketch and the w1σ1 = w2σ2 equation;** the paragraph under it was cut. 2026-10-29, `5221939`
   - Earlier, the circle-and-line motif was "drawn to John's sketch" (`515416d`).

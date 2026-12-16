@@ -98,7 +98,7 @@ const optical = await p.evaluate(() => {
   // the part of the hero the visitor sees: it bleeds past the top of the screen
   const r = hero.getBoundingClientRect(), h = { top: Math.max(0, r.top), height: r.bottom - Math.max(0, r.top) };
   // the words' block: from the crest (or title) to the last line under it
-  const parts = [...hero.querySelectorAll('.hero-mark, .hero-title, .hero-sub, .hero-ctas')].map(e => e.getBoundingClientRect()).filter(r => r.height);
+  const parts = [...hero.querySelectorAll('.hero-mark, .hero-title, .hero-sub, .hero-ctas, .hero-by')].map(e => e.getBoundingClientRect()).filter(r => r.height);
   const top = Math.min(...parts.map(r => r.top)), bottom = Math.max(...parts.map(r => r.bottom));
   return { lift: ((h.top + h.height / 2) - (top + bottom) / 2) / h.height, h: h.height };
 });
