@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from src.netguard import BudgetExhausted, check_budget, guarded_session
+from src.netguard import BudgetExhausted, budget_status, check_budget, guarded_session
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
@@ -360,29 +360,39 @@ RETRY_PAUSE = 0.5
 NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
 
-NEW_NAMES_PER_HOUR = 100
-_NEW_NAMES: list[float] = []
+NEW_REQUESTS_PER_HOUR = 100
+_NEW_SPENT: list[tuple[float, int]] = []
 _NEW_LOCK = threading.Lock()
 BUSY_MSG = ("Many new symbols were looked up in the last hour, so this basket waits "
             "for now. Suggested symbols still load; try yours again within the hour.")
 
 
 class NewNamesBusy(NoDataError):
-    """this hour's lookups of unsuggested names are spent."""
+    """this hour's requests for unsuggested names are spent."""
 
 
-def _hold_back_past_allowance(names: list[str], known: set[str]) -> None:
-    """every yahoo lookup of an unknown name spends one of this hour's
-    allowance, so 100 an hour is at most 2,400 a day, half netguard's 5,000.
-    one held back stops the whole basket: dropping it quietly would cache the
-    basket without it for hours and blame the visitor's spelling."""
+def _requests_spent() -> int:
+    return budget_status()["spent"]
+
+
+def _needs_new_name_allowance(names: list[str], known: set[str]) -> bool:
+    """a basket asking yahoo for any unknown name pays for every request it
+    makes from this hour's allowance: 100 an hour is at most 2,400 a day, half
+    netguard's 5,000. past it the whole basket waits: dropping one name quietly
+    would cache the basket without it for hours and blame the visitor's spelling."""
     clock = time.monotonic()
     with _NEW_LOCK:
-        _NEW_NAMES[:] = [t for t in _NEW_NAMES if clock - t < 3600]
-        new = [n for n in dict.fromkeys(names) if n not in known]
-        if len(_NEW_NAMES) + len(new) > NEW_NAMES_PER_HOUR:
+        _NEW_SPENT[:] = [(t, c) for t, c in _NEW_SPENT if clock - t < 3600]
+        if all(n in known for n in names):
+            return False
+        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_HOUR:
             raise NewNamesBusy(BUSY_MSG)
-        _NEW_NAMES.extend([clock] * len(new))
+        return True
+
+
+def _spend_new_name_allowance(requests: int) -> None:
+    with _NEW_LOCK:
+        _NEW_SPENT.append((time.monotonic(), max(0, requests)))
 
 
 def _download_close_volume(tickers: list[str], period: str,
@@ -422,7 +432,8 @@ def _download_close_volume(tickers: list[str], period: str,
         check_budget()
         from src.pairing import DEFENSIVE_ANCHOR_TICKERS   # here: pairing -> risk -> ingestion
         known = set(SUGGESTIONS) | set(DEFENSIVE_ANCHOR_TICKERS)
-        _hold_back_past_allowance(missing, set() if has_isin else known)
+        pays = _needs_new_name_allowance(missing, known)
+        before = _requests_spent()
         ask = missing
         # no retry next to an isin: the name may be "empty" because yfinance
         # filed it under the isin, and asking again would add it twice
@@ -455,6 +466,8 @@ def _download_close_volume(tickers: list[str], period: str,
             # nothing at all came back: an outage or all made-up - retrying won't help
             if not ask or not came_back and not attempt:
                 break
+        if pays:
+            _spend_new_name_allowance(_requests_spent() - before)
         if use_cache:
             if len(_NO_DATA) > 10_000:
                 _NO_DATA.clear()

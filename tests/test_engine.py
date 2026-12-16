@@ -499,7 +499,7 @@ class _FakeYahoo:
         # test ages a stamp by, whatever time the suite really runs
         ing._now = lambda: PINNED_NOW
         ing._NO_DATA.clear()                    # no empty name remembered from another test
-        ing._NEW_NAMES.clear()
+        ing._NEW_SPENT.clear()
         ing.RETRY_PAUSE = 0.0                   # no real waiting in a unit test
         real_download = ing.yf.download
 
@@ -6730,81 +6730,93 @@ def test_made_up_symbols_cannot_spend_the_days_yahoo_budget():
 def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
     """2026-12-16 launch review: the 11-12 fix only remembers a name that came
     back empty, so a script typing a NEW made-up name each time still spent the
-    5,000-request day and suggested names went dark for everyone. Names we do
-    not suggest share an hourly allowance that leaves at least half the day to
-    suggested names; past it they are not asked, the visitor is told why, a
-    suggested name still loads, and the allowance comes back after an hour."""
+    5,000-request day and suggested names went dark for everyone. Yahoo
+    requests made for baskets with names we do not suggest share an hourly
+    allowance that leaves at least half the day to suggested names. It counts
+    real requests (one made-up name costs about ten), the same made-up names
+    asked again, and an isin basket's every name; past it the basket waits with
+    a reason, or shows its saved copy, and a suggested name still loads."""
     import src.ingestion as ing
     import src.netguard as ng
 
-    cap = ing.NEW_NAMES_PER_HOUR
+    cap, cost = ing.NEW_REQUESTS_PER_HOUR, 10
     assert 0 < cap * 24 <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
+    real_spent, real_hist = ing._requests_spent, globals()["_fake_history"]
+    clock = ing.time.monotonic
+
+    def later(seconds):
+        ing.time.monotonic = lambda: clock() + seconds
+
+    def fill(prefix):
+        for i in range(cap + 1):
+            try:
+                ing._download_close_volume([f"{prefix}{i:04d}"], "2y")
+            except ing.NewNamesBusy:
+                return i
+            except ing.NoDataError:
+                pass
+        raise AssertionError("the hour's allowance never ran out")
+
     with _FakeYahoo() as fy:
-        for i in range(cap):
-            ing._download_close_volume([f"QZ{i:04d}"], "2y")
-        try:
-            ing._download_close_volume(["QZOVER"], "2y")
-            raise AssertionError("a name past the hour's allowance was downloaded")
-        except ing.NoDataError as exc:
-            assert "hour" in str(exc), f"the visitor is not told why: {exc}"
-        assert len(fy.downloads) == cap, f"{len(fy.downloads)} downloads, cap {cap}"
-        ing._download_close_volume(["AAPL"], "2y")
-        assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
-        clock = ing.time.monotonic
-        ing.time.monotonic = lambda: clock() + 3601
-        try:
-            ing._download_close_volume(["QZOVER"], "2y")
-        finally:
-            ing.time.monotonic = clock
-        assert fy.downloads[-1] == ["QZOVER"], "an hour on the allowance must come back"
-        ing._NEW_NAMES.clear()
-        for i in range(cap):
-            ing._download_close_volume([f"QY{i:04d}"], "2y")
-        try:
-            ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
-            raise AssertionError("a held-back name was dropped from its basket without a word")
-        except ing.NoDataError as exc:
-            assert "hour" in str(exc), f"the visitor is not told why: {exc}"
-        ing._NEW_NAMES.clear()
-        real_hist = globals()["_fake_history"]
+        ing._requests_spent = lambda: cost * sum(len(d) for d in fy.downloads)
         globals()["_fake_history"] = lambda t, years=2.0: (
             __import__("yfinance.utils", fromlist=["x"]).empty_df() if t.startswith("QV")
             else real_hist(t, years))
         try:
-            for i in range(cap):
-                try:
-                    ing._download_close_volume([f"QV{i:04d}"], "2y")
-                except ing.NoDataError:
-                    pass
+            assert fill("QZ") == cap // cost, "the allowance must count requests, not names"
             n = len(fy.downloads)
-            clock = ing.time.monotonic
-            ing.time.monotonic = lambda: clock() + ing.NO_DATA_TTL + 1
+            try:
+                ing._download_close_volume(["QZOVER"], "2y")
+                raise AssertionError("a name past the hour's allowance was downloaded")
+            except ing.NoDataError as exc:
+                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+            assert len(fy.downloads) == n
+            ing._download_close_volume(["AAPL"], "2y")
+            assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
+            later(3601)
+            ing._download_close_volume(["QZOVER"], "2y")
+            assert fy.downloads[-1] == ["QZOVER"], "an hour on the allowance must come back"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            fill("QV")
+            n = len(fy.downloads)
+            later(ing.NO_DATA_TTL + 1)
             try:
                 ing._download_close_volume(["QV0000"], "2y")
                 raise AssertionError("a made-up name was asked again for free 15 minutes on")
             except ing.NoDataError as exc:
                 assert "hour" in str(exc), f"the visitor is not told why: {exc}"
-            finally:
-                ing.time.monotonic = clock
             assert len(fy.downloads) == n, "the same made-up names were downloaded again"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            fill("QY")
+            try:
+                ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
+                raise AssertionError("a held-back name was dropped from its basket without a word")
+            except ing.NoDataError as exc:
+                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+
+            ing._NEW_SPENT.clear()
+            old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            fill("QW")
+            ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
+            stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
+
+            ing._NEW_SPENT.clear()
+            n = len(fy.downloads)
+            try:
+                ing._download_close_volume(["AAPL", "MSFT", "US0000000AA1"], "2y")
+            except ing.NoDataError:
+                pass
+            sent = cost * sum(len(d) for d in fy.downloads[n:])
+            spent = sum(c for _, c in ing._NEW_SPENT)
+            assert sent and spent >= sent, f"an isin basket made {sent} requests but spent {spent}"
         finally:
+            ing.time.monotonic, ing._requests_spent = clock, real_spent
             globals()["_fake_history"] = real_hist
-        ing._NEW_NAMES.clear()
-        old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
-        for i in range(cap - 1):
-            ing._download_close_volume([f"QW{i:04d}"], "2y")
-        ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
-        stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
-        assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
-        ing._NEW_NAMES.clear()
-        n = len(fy.downloads)
-        try:
-            ing._download_close_volume(["AAPL", "MSFT", "US0000000AA1"], "2y")
-        except ing.NoDataError:
-            pass
-        sent = sum(len(d) for d in fy.downloads[n:])
-        assert sent and len(ing._NEW_NAMES) >= sent, (
-            f"an isin basket sent {sent} names to yahoo but spent {len(ing._NEW_NAMES)}")
 
 
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():
