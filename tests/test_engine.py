@@ -9144,8 +9144,8 @@ def test_pstack_runs_the_work_not_the_old_pod():
     pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
     assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack, \
         "CLAUDE.md: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
-    assert "official /pstack:poteto-mode" in prompt and "John types" in prompt and "pstack:poteto-agent" in prompt, \
-        "the official poteto-mode is user-only (disable-model-invocation): say John types it, and Claude uses pstack's agents"
+    assert "official /pstack:poteto-mode" in prompt and "loads by itself" in prompt and "pstack:poteto-agent" in prompt, \
+        "the every-prompt hook says the official poteto-mode loads by itself each session, and Claude uses pstack's agents"
     assert "skills/pstack" not in prompt, \
         "the every-prompt hook points each prompt at the official /pstack:poteto-mode only, never the backup copy"
     for kept in ("coinflip-commit.sh", "git gate", "stop-check.sh", "report-check.py"):
@@ -9167,8 +9167,9 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     hooks = settings.get("hooks", {})
     commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
     assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
-                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh"], \
-        "keep the session-start hook and add pstack-install.sh, which installs the official plugin where it is missing"
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode.sh"], \
+        "keep the session-start hook, install the official plugin where it is missing, then load its poteto-mode"
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
         "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
@@ -9186,6 +9187,31 @@ def test_only_the_official_pstack_plugin_and_no_copy_of_it():
         "CLAUDE.md", ".claude/hooks/every-prompt.sh", ".claude/hooks/pstack-install.sh", ".claude/skills/THIRD_PARTY.md")}
     for name, text in texts.items():
         assert "skills/pstack" not in text and "`pstack/`" not in text, f"{name} still points at the deleted pstack copy"
+
+
+def test_every_session_starts_in_the_official_poteto_mode():
+    """John, 2026-12-16: poteto-mode on in every session without typing it. The hook
+    reads the official plugin's own SKILL.md, newest version, never a copy."""
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "poteto-mode.sh"
+    assert hook.is_file(), "add .claude/hooks/poteto-mode.sh: it loads the official poteto-mode at session start"
+    with tempfile.TemporaryDirectory() as tmp:
+        home = pathlib.Path(tmp)
+        run = lambda: subprocess.run(["bash", str(hook)], env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+                                     capture_output=True, text=True)
+        out = run()
+        assert out.returncode == 0 and out.stdout == "", "with no official plugin installed, load nothing and never block the session"
+        cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
+        for version, text in (("0.9.2", "old playbook"), ("0.15.51", "new playbook")):
+            skill = cache / version / "skills" / "poteto-mode"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text(f"---\nname: poteto-mode\n---\n{text}\n", encoding="utf-8")
+        out = run().stdout
+        newest = cache / "0.15.51" / "skills" / "poteto-mode"
+        assert "new playbook" in out and "old playbook" not in out, "load the newest installed official version"
+        assert str(newest) in out, "name the skill's folder, so its playbooks/ and worker.md paths resolve"
 
 
 def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
