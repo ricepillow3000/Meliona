@@ -1057,8 +1057,7 @@ with _gungnir_zone:
         '<div class="kicker">Equal risk, two names</div>'
         '<h2 class="showcase-title">From evidence to allocation</h2>'
         '<div class="ar-rule"></div>'
-        '<div class="gungnir-sub">Above is the evidence. Below is the tool. '
-        'Pick a side, then pick your stocks.</div>'
+        '<div class="gungnir-sub">Pick a side, then pick your stocks.</div>'
         '</div>',
         unsafe_allow_html=True)
 
@@ -1144,12 +1143,6 @@ with _gungnir_zone:
         f'the money.</div>'
         f'</div>',
         unsafe_allow_html=True)
-    # The way on follows both columns: stacked on a phone, it sat between the
-    # sketch and the plaque and the equation read as an afterthought.
-    st.markdown(
-        '<div class="gungnir-go"><a href="#engine" class="cta-btn">'
-        'To the engine<span class="cta-arrow" aria-hidden="true"><svg viewBox="0 0 16 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path class="shaft" d="M8 1 V22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="head" d="M2.5 16.5 L8 22.5 L13.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a></div>',
-        unsafe_allow_html=True)
 
 st.markdown(
     f'<div class="engine-heading" id="engine">'
@@ -1170,12 +1163,10 @@ st.markdown(
     '<div class="orient">'
     '<div class="orient-t" role="heading" aria-level="3">How to use this page</div>'
     '<ol class="orient-l">'
-    '<li>Pick what you own: choose a starter basket, or type any ticker Yahoo '
-    'Finance carries.</li>'
-    '<li>Replay a real crisis or move the sliders, and watch the big number '
-    'move.</li>'
+    '<li>Pick a starter basket, or type any ticker.</li>'
+    '<li>Replay a real crisis or move a slider.</li>'
     '<li>Read the big number: the average loss in the worst 5 of every 100 '
-    'simulated years. Everything below it shows the working.</li>'
+    'simulated years.</li>'
     '</ol>'
     '<div class="orient-f">Nothing here is advice. Every number is computed '
     'from live end-of-day prices. Like any model, it simplifies, so read each '

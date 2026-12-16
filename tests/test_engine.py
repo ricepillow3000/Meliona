@@ -4453,6 +4453,7 @@ def test_blocks_reveal_on_arrival_on_the_gpu_and_never_hide_without_script():
     # no arrival plays during the first load, when Streamlit has the blocks
     # on a short first screen before the hero's slot pushes them down
     assert "if (!ready) return;" in js and "'data-test-script-state') === 'notRunning') release()" in js
+    assert "moved = false;" in js and "moved = true; release()" in js and "if (moved && ready && el.classList.contains('reveal-item')" in js
     # ...measured on the page's own scroller: on the window, stMain clipped
     # every block below it first and the lead counted for nothing
     assert "new IntersectionObserver(arrive, { root: sc," in js
@@ -8196,11 +8197,10 @@ def test_risk_by_name_is_a_dumbbell_of_the_engines_own_shares():
     assert 'barmode="group"' not in block, "Risk by name is still grouped bars"
 
 
-def test_the_slices_button_comes_after_its_sketch_and_its_plaque():
-    """2026-11-19, first-visitor review: on a phone the two columns stack, and
-    "To the engine" sat between the sketch and the plaque, so the equation
-    read as an afterthought below the button. The button now follows both
-    columns, so every width reads sketch, equation, then the way on."""
+def test_the_slice_reads_its_sketch_then_its_plaque_with_no_bridge_button():
+    """2026-11-19, first-visitor review: on a phone the two columns stack and a
+    button between them made the equation read as an afterthought. ME-46 cut
+    the button: the engine heading right below is the way on."""
     at, restore = _offline_app()
     try:
         md = [m.value for m in at.markdown]
@@ -8208,10 +8208,8 @@ def test_the_slices_button_comes_after_its_sketch_and_its_plaque():
         restore()
     sketch = next(i for i, v in enumerate(md) if '<svg viewBox="0 0 360 200"' in v)
     plaque = next(i for i, v in enumerate(md) if 'class="gungnir-plaque"' in v)
-    go_on = [i for i, v in enumerate(md) if 'href="#engine" class="cta-btn"' in v]
-    assert len(go_on) == 1, "one way on from the Slice"
-    assert sketch < plaque < go_on[0], (sketch, plaque, go_on)
-    assert 'class="cta-btn"' not in md[sketch], "the button rides inside the sketch's column"
+    assert sketch < plaque, (sketch, plaque)
+    assert not any('href="#engine" class="cta-btn"' in v for v in md), "the bridge button is back"
 
 
 def test_the_first_visitor_review_of_2026_11_19_holds():
@@ -8939,6 +8937,10 @@ def test_the_page_carries_none_of_the_generated_site_tells():
     assert "Before you ask" not in copy and 'aria-level="2">Contact</div>' not in main
     # no identical feature cards: the footer's sections are one index, not three boxes
     assert "repeat(3, 1fr)" not in css[css.index(".meliona-footer .f-rail"):][:200]
+    row = re.search(r"\.pillar-row \{([^}]*)\}", css).group(1)
+    card = re.search(r"\.pillar-card \{([^}]*)\}", css).group(1)
+    assert "repeat(3" not in row and "border-left" not in card and "border-bottom" in card, \
+        "the Grit pillars are three look-alike columns again; they read down as one ruled index"
     # an answer never opens by restating its question
     stop = {"what", "does", "do", "is", "the", "a", "an", "of", "this", "my", "me", "from", "where", "come", "site"}
     for q, a in hero.FAQS:
@@ -9629,6 +9631,51 @@ def test_the_merge_coin_rules_agree():
     assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
     assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
         "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
+
+
+def test_the_first_screen_names_who_built_it_in_plain_serif():
+    """ME-46: a recruiter gives the page 60 seconds and the hero never said who
+    built it. One plain serif line beside the buttons names the builder and
+    links to the About block; the boot skeleton holds the same line."""
+    import re
+    import hero
+    root = pathlib.Path(__file__).resolve().parent.parent
+    css = (root / "static" / "app.css").read_text(encoding="utf-8")
+    real, skel = hero.hero_html(), hero.hero_html(skeleton=True)
+    for page in (real, skel):
+        assert hero.PERSON_NAME in page and hero.PERSON_ROLE in page.replace("&amp;", "&"), \
+            "the hero does not say who built it"
+    assert re.search(r'<a href="#about" class="hero-by">', real), real
+    assert 'class="hero-by"' in skel and "sk-ink" in skel[skel.index('class="hero-by"'):][:200]
+    rule = re.search(r"\.hero-by \{([^}]*)\}", css)
+    assert rule and "text-transform" not in rule.group(1) and "letter-spacing" not in rule.group(1), \
+        "the builder line is plain serif, not the capitals label voice"
+    reveal = (root / "static" / "reveal.js").read_text(encoding="utf-8")
+    assert "#about" in re.search(r"var DEST = '([^']*)'", reveal).group(1), \
+        "the About block must not fade as the builder line's glide lands on it"
+
+
+def test_the_engine_is_introduced_once_in_few_words():
+    """ME-46: between the showcase and the engine's controls the page said
+    "the engine" four ways (a heading, a "to the engine" button, a second
+    heading and a three-step list). A recruiter has about a minute, so it is
+    said once, with a button nobody needs cut, and in a word budget."""
+    import re
+    at, restore = _offline_app()
+    try:
+        at.run()
+        intro = [c.value for c in at.markdown
+                 if re.search(r'class="(gungnir-head|gungnir-go|engine-heading|orient)"', c.value)]
+    finally:
+        restore()
+    text = " ".join(intro)
+    assert "gungnir-head" in text and 'id="engine"' in text, "the intro blocks are not found"
+    assert "To the engine" not in text and 'class="gungnir-go"' not in text, \
+        "the bridge button duplicates the engine heading right below it"
+    plain = re.sub(r"<[^>]+>", " ", text)
+    words = len(re.findall(r"[A-Za-z0-9&;'-]+", plain))
+    assert words <= 100, f"{words} words between the showcase and the engine controls; the budget is 100"
+    assert "Above is the evidence" not in text, "the section heading restates what the page just showed"
 
 
 def test_pstack_runs_the_work_not_the_old_pod():

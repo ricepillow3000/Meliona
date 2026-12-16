@@ -25,7 +25,6 @@ const LINKS = [
   ['#hero .cta-btn', 'hero CTA', 'cta'],
   ['a.cta-btn[href="#crisis-record"]', 'See the crisis record', 'cta'],
   ['a.cta-btn[href="#the-slice"]', 'From the record to the allocation', 'cta'],
-  ['a.cta-btn[href="#engine"]', 'To the engine', 'cta'],
   ['.engine-heading a[href="#analysis"]', 'Skip link', 'cta'],
   ['.meliona-footer a.f-box >> nth=0', 'Footer 01', 'box'],
   ['.meliona-footer a.f-box >> nth=1', 'Footer 02', 'box'],

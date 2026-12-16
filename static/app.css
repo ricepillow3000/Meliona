@@ -304,22 +304,16 @@ html { scroll-behavior: smooth; }
     line-height: 1.08; }
 .showcase-body { font-size: 1.0625rem; color: #4A4640; max-width: 620px; line-height: 1.6; }
 
-/* Pillars - three ruled columns under a 3px rule, divided by hairlines */
-/* One row of three whatever the column's width (fixed 220px columns wrapped
-   to two plus an orphan in the band's half-width column, 2026-11-02). */
-.pillar-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+.pillar-row { display: grid; grid-template-columns: minmax(0, 1fr);
     gap: 0; margin-top: 18px; border-top: 3px solid #2E2A25; }
-.pillar-card { background: transparent; border: none;
-    border-left: 1px solid #C4BDAE; padding: 22px 22px 6px; min-width: 0;
-    text-align: left; }
-@media (max-width: 640px) {
-    .pillar-row { grid-template-columns: 1fr; }
-    .pillar-card { border-left: none; padding-left: 0;
-        border-bottom: 1px solid rgba(237,233,227,.18); padding-bottom: 18px; } }
-.pillar-card:first-child { border-left: none; padding-left: 0; }
+.pillar-card { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    gap: 4px 20px; align-items: baseline; padding: 16px 0; min-width: 0;
+    border-bottom: 1px solid #C4BDAE; text-align: left; }
+.pillar-card:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .pillar-card { grid-template-columns: minmax(0, 1fr); } }
 .pillar-label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700;
     font-size: 0.75rem; letter-spacing: .2em; text-transform: uppercase; color: #6A5030;
-    margin-bottom: 10px; }
+    margin: 0; }
 .pillar-desc { font-size: 0.9375rem; color: #4A4640; line-height: 1.55; text-wrap: pretty; }
 
 /* Tables: a receipt - the 3px rule over a hairline frame */
@@ -893,7 +887,7 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
 .showcase-row .ar-rule::before { background: rgba(237,233,227,.18); }
 .showcase-row .ar-rule::after { background: #B8955E; }
 .showcase-row .pillar-row { border-top-color: #B8955E; }
-.showcase-row .pillar-card { border-left-color: rgba(237,233,227,.18); }
+.showcase-row .pillar-card { border-bottom-color: rgba(237,233,227,.18); }
 .showcase-row .pillar-label { color: #C6A26B; }
 .showcase-row .pillar-desc { color: #D8D1C5; }
 
@@ -909,6 +903,11 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
     margin-top: 14px; max-width: 100%; }
 .hero-ctas .cta-btn { margin-top: 0; }
 .hero-ctas .cta-link { margin-top: 0; }
+.hero-by { margin-top: 16px; max-width: 600px; font-size: 1rem; line-height: 1.5; color: #5D574D !important;
+    text-decoration: none !important; text-wrap: balance; }
+a.hero-by { text-decoration: underline !important; text-decoration-color: rgba(154,123,79,.5);
+    text-decoration-thickness: 1px; text-underline-offset: 4px; transition: color .22s ease, text-decoration-color .22s ease; }
+a.hero-by:hover { color: #2E2A25 !important; text-decoration-color: #2E2A25; }
 /* About the builder: a full-bleed stone block between 3px gold caps, the
    portrait on the left under its own gold cap, the words on the right. */
 .about-band { background: #2E2A25; position: relative;
@@ -1290,7 +1289,7 @@ body:has([data-testid="stStatusWidgetRunningIcon"])::after { content: "Updating\
    the charcoal bands (4.65:1). A focus ring needs 3:1 (WCAG 2.2 1.4.11). */
 :root { --ring: #6A5030; }
 .showcase-row, .meliona-footer, .about-band { --ring: #C6A26B; }
-a.cta-btn:focus-visible, a.cta-link:focus-visible, .meliona-footer a.f-box:focus-visible,
+a.cta-btn:focus-visible, a.cta-link:focus-visible, a.hero-by:focus-visible, .meliona-footer a.f-box:focus-visible,
 a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:focus-visible {
     outline: 2px solid var(--ring) !important; outline-offset: 3px !important;
     box-shadow: none !important; border-radius: 0 !important; }
@@ -1532,6 +1531,7 @@ a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:f
   [data-testid="stRadioOption"], [data-testid="stCheckbox"] label {
       min-height: 44px; align-items: center; }
   .cta-link { padding: 12px 0 10px; }
+  a.hero-by { display: inline-block; padding: 12px 0 10px; }
   /* the hit area grows, the line spacing does not (the margin hands it back) */
   .meliona-footer .f-bar a { display: inline-block; line-height: 18px; padding: 13px 4px; margin: -13px 0; }
   /* ...except in the row of links, which wraps on a phone: at the text's own

@@ -58,7 +58,7 @@
   // not fade as it lands (deep_scan: "destination never fades").
   // The thank-you receipt too: it confirms with its own pulse (app.css MOTION).
   var SKIP = '#hero, #boot-skel, .st-key-risk-map, .st-key-glide';
-  var DEST = '#grit-showcase, #conviction, #crisis-record, #the-slice, #engine, #analysis, #the-book, #contact';
+  var DEST = '#grit-showcase, #conviction, #crisis-record, #the-slice, #engine, #analysis, #the-book, #contact, #about';
   // What the reader opens - a drawer's body, a tab's panel - is simply there
   // when it opens: an arrival inside it is motion the reader did not ask for,
   // and it is where iPhones froze blocks mid-turn (John's screenshots,
@@ -182,7 +182,7 @@
   // pushed them far down, already landed (15 of 22, John 2026-11-13). So no
   // arrival plays until the first run has ended - or the reader moves, or
   // 12s pass - and then whatever is on screen arrives.
-  var ready = false;
+  var ready = false, moved = false;
   function release() {
     if (ready) return;
     ready = true;
@@ -201,7 +201,7 @@
     if (app && app.getAttribute('data-test-script-state') === 'notRunning') release();
   }).observe(D.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-test-script-state'] });
   ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (t) {
-    D.addEventListener(t, release, { capture: true, passive: true });
+    D.addEventListener(t, function () { moved = true; release(); }, { capture: true, passive: true });
   });
   setTimeout(release, 12000);
 
@@ -224,7 +224,7 @@
       var el = e.target;
       clearTimeout(el.__dw);
       if (e.isIntersecting) el.__dw = setTimeout(function () {
-        if (ready && el.classList.contains('reveal-item') && !el.classList.contains('is-visible')) show(el, 0);
+        if (moved && ready && el.classList.contains('reveal-item') && !el.classList.contains('is-visible')) show(el, 0);
       }, DWELL_MS);
     });
   }
