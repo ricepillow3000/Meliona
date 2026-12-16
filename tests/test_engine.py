@@ -9396,8 +9396,10 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
         (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8", newline="\n")
         (hooks / "commit-msg").chmod(0o644)
         out = commit("-m", "I have a gate that git will not run")
-        assert out.returncode == 0 and "left to the git gate" not in out.stderr, \
-            "git skips a commit-msg hook that is not executable: then the script must flip the coin itself"
+        assert out.returncode == 0, "a commit with a non-executable gate hook still goes through"
+        if os.name != "nt":
+            assert "left to the git gate" not in out.stderr, \
+                "git skips a commit-msg hook that is not executable: then the script must flip the coin itself (Git for Windows reads the #! line instead)"
         (hooks / "commit-msg").chmod(0o755)
         for n in range(12):
             out = commit("-m", f"I left the coin to the gate {n}")
