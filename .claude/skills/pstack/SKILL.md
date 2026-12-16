@@ -20,11 +20,10 @@ Use it only when `/pstack:poteto-mode` and `/pstack:unslop` are not available. W
 
 Upstream's `scripts/` (the TypeScript PR watcher and the worktree audit) are left out, because this repo installs third-party skills as guidance only. Steps that call them are skipped with one line saying so. `poteto-mode/references/bugbot-triage.md` is left out too: it is for Cursor's Bugbot, which Claude Code does not have, and one of its headings trips the git gate's excuse-word check. The other pstack skills that poteto-mode names (the principle skills, architect, swarm and the rest) come only with the full plugin. Read them on GitHub when you need one.
 
-## This repo wins
+## What this repo keeps
 
-This repo's `CLAUDE.md`, `.claude/workflow.md` and the vault's Pod Workflow win over pstack wherever they disagree:
+pstack runs the work here. Its helpers are its own agents, `pstack:poteto-agent` and `pstack:comment-sicko`. They ship with the plugin, so without it, start a general-purpose agent whose first line is `Read <this folder>/skills/poteto-mode/worker.md before anything else.` This repo keeps only these on top of pstack:
 
-- Helpers are this repo's researcher, builder, verifier and reviewer agents, not `poteto-agent`.
-- A check is seen failing before the fix, and `python -m tools.check` passes before anything is called done.
-- The git gate's commit rules stand, and pull requests follow this repo's rules, not `worker.md`'s.
-- John is asked before anything irreversible or outside this repo.
+- The `## Commits` rule in `CLAUDE.md`, with one coin per commit from the git gate, through `.claude/hooks/coinflip-commit.sh`.
+- The 3 checks: the git gate, the Stop hook `.claude/hooks/stop-check.sh` (`python -m tools.check`) and the writing check `.claude/hooks/report-check.py`.
+- This repo's own code rules in `CLAUDE.md` (security, design, no invented numbers).

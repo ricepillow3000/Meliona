@@ -9121,18 +9121,33 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 
 
-def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
-    """CodeRabbit on #117: the builder trusted a gate that might not be there,
-    and CLAUDE.md gave a hand-made squash two different coins."""
+def test_the_merge_coin_rules_agree():
+    """CodeRabbit on #117: CLAUDE.md gave a hand-made squash two different coins."""
     root = pathlib.Path(__file__).resolve().parent.parent
-    builder = (root / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
-    assert "git rev-parse --git-path hooks" in builder and "stop and tell John" in builder, \
-        "builder.md: before the first commit, check gate.py is in the hooks folder, or stop and tell John"
     claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
     assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
     assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
         "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
 
+
+def test_pstack_runs_the_work_not_the_old_pod():
+    """John, 2026-12-16: pstack is the workflow, not my agents; keep only the coin
+    flip and the 3 checks. Nothing here may send an agent to the old pod."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left = [n for n in ("builder", "researcher", "verifier", "reviewer") if (root / ".claude" / "agents" / f"{n}.md").exists()]
+    assert not left, f"delete the old pod agents {left}: pstack's own agents do that work"
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    router = (root / ".claude" / "skills" / "pstack" / "SKILL.md").read_text(encoding="utf-8")
+    prompt = (root / ".claude" / "hooks" / "every-prompt.sh").read_text(encoding="utf-8")
+    for name, text in (("CLAUDE.md", claude), (".claude/skills/pstack/SKILL.md", router), (".claude/hooks/every-prompt.sh", prompt)):
+        for old in ("Pod-Workflow", "Pod Workflow", "Orchestrator of one pod", "researcher, builder", "verify-first"):
+            assert old.lower() not in text.lower(), f"{name} still sends agents to the old pod ({old}): point it at pstack"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack and "pstack:poteto-agent" in router, \
+        "CLAUDE.md and the router: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
+    assert "/pstack:poteto-mode" in prompt, "the every-prompt hook points each prompt at /pstack:poteto-mode"
+    for kept in ("coinflip-commit.sh", "git gate", "stop-check.sh", "report-check.py"):
+        assert kept in claude, f"CLAUDE.md must keep the coin flip and the 3 checks ({kept})"
 
 def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     """Lauren Tan's pstack comes only from cursor/plugins, Claude never adds its
@@ -9149,7 +9164,9 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
         ".claude/settings.json: includeCoAuthoredBy false, so only the coin adds a co-author line"
     hooks = settings.get("hooks", {})
     commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
-    assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"], "keep the session-start hook"
+    assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh"], \
+        "keep the session-start hook and add pstack-install.sh, which installs the official plugin where it is missing"
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
         "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
@@ -9216,6 +9233,10 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
         before = last()
         refused = commit("-m", f"I sneaked one in\n\n{trailer}")
         assert refused.returncode != 0 and last() == before, "refuse a message that already carries a co-author line"
+        for skip in ("--no-verify", "-n", "-nm"):
+            out = commit(skip, "I skipped the gate")
+            assert out.returncode != 0 and last() == before and "no-verify" in out.stderr, \
+                f"refuse {skip}: skipping the hooks skips the gate and its coin"
 
         hooks = repo / ".git" / "hooks"
         (hooks / "gate.py").write_text("", encoding="utf-8")
@@ -9285,8 +9306,11 @@ def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
         "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode or the fallback first, tools.check and unslop before done)"
     assert "claude plugin install pstack@cursor-plugins" in pstack and "report-check.py" in pstack, \
         "CLAUDE.md: say the official plugin comes first (and how to install it) and that Stop also runs the writing check"
+    assert "pstack-install.sh" in pstack and "own copy of pstack" in pstack, \
+        "CLAUDE.md: name pstack-install.sh and say each session runs its own copy of pstack and its agents"
     coin = claude.partition("## 50/50 Commit Coin-Flip Rule")[2].partition("\n## ")[0]
     assert ".claude/hooks/coinflip-commit.sh" in coin, "CLAUDE.md: add ## 50/50 Commit Coin-Flip Rule naming the script"
+    assert "--no-verify" in coin, "CLAUDE.md: say the coin-flip script refuses --no-verify"
 
 
 def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
@@ -9316,6 +9340,42 @@ def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
     assert "visual" in verdict(" ".join(["word"] * 100)), "100 words with no picture goes back for one"
     assert verdict(" ".join(["word"] * 100) + "\n\n| a | b |\n|---|---|\n| 1 | 2 |") == "", "a short report with a table ends the turn"
     assert verdict(words, active=True) == "", "a stop this hook already sent back goes through: no endless loop"
+
+
+def test_every_session_installs_the_official_pstack_not_only_the_backup():
+    """Cloud skips project plugins, so pstack-install.sh adds Lauren Tan's official
+    plugin from github.com/cursor/plugins wherever it is missing, and does nothing
+    where it is already there."""
+    import os
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "pstack-install.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/pstack-install.sh must exist and be executable"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        calls, listed = tmp / "calls", tmp / "listed"
+        fake = tmp / "claude"
+        fake.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\npwd >> "{tmp}/where"\n'
+                        f'[ "$1 $2" = "plugin list" ] && [ -f "{listed}" ] && echo "  > pstack@cursor-plugins"\nexit 0\n',
+                        encoding="utf-8")
+        fake.chmod(0o755)
+        env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"}
+
+        def run():
+            calls.unlink(missing_ok=True)
+            out = subprocess.run(["bash", str(hook)], env=env, capture_output=True, text=True, cwd=root)
+            assert out.returncode == 0, "the install hook never blocks a session start"
+            return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+        assert run() == ["plugin list", "plugin marketplace add cursor/plugins",
+                         "plugin install pstack@cursor-plugins --scope user"], \
+            "with pstack missing, add only the official cursor/plugins marketplace and install pstack@cursor-plugins"
+        listed.write_text("", encoding="utf-8")
+        assert run() == ["plugin list"], "with the official pstack already installed, change nothing"
+        where = set((tmp / "where").read_text(encoding="utf-8").split())
+        assert str(root) not in where, \
+            "run claude plugin commands from $HOME: run inside the repo they can rewrite its .claude/settings.json pin"
 
 
 if __name__ == "__main__":

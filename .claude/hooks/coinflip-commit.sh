@@ -2,6 +2,10 @@
 set -euo pipefail
 shopt -s nocasematch
 for arg in "$@"; do
+  if [[ "$arg" == --no-verify || "$arg" =~ ^-[a-z]*n[a-z]*$ ]]; then
+    echo "coinflip-commit: drop --no-verify (-n): skipping the hooks skips the git gate and its coin" >&2
+    exit 1
+  fi
   if [[ "$arg" == *co-authored-by* ]]; then
     echo "coinflip-commit: take the Co-Authored-By line out of the message, the coin decides it" >&2
     exit 1
