@@ -499,6 +499,7 @@ class _FakeYahoo:
         # test ages a stamp by, whatever time the suite really runs
         ing._now = lambda: PINNED_NOW
         ing._NO_DATA.clear()                    # no empty name remembered from another test
+        ing._NEW_NAMES.clear()
         ing.RETRY_PAUSE = 0.0                   # no real waiting in a unit test
         real_download = ing.yf.download
 
@@ -6724,6 +6725,48 @@ def test_made_up_symbols_cannot_spend_the_days_yahoo_budget():
             assert fy.downloads[-2:] == [["AAPL"], ["AAPL"]], "a suggested name was locked out"
         finally:
             globals()["_fake_history"] = real_hist
+
+
+def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
+    """2026-12-16 launch review: the 11-12 fix only remembers a name that came
+    back empty, so a script typing a NEW made-up name each time still spent the
+    5,000-request day and suggested names went dark for everyone. Names we do
+    not suggest share an hourly allowance that leaves at least half the day to
+    suggested names; past it they are not asked, the visitor is told why, a
+    suggested name still loads, and the allowance comes back after an hour."""
+    import src.ingestion as ing
+    import src.netguard as ng
+
+    cap = ing.NEW_NAMES_PER_HOUR
+    assert 0 < cap * 24 <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
+    with _FakeYahoo() as fy:
+        for i in range(cap):
+            ing._download_close_volume([f"QZ{i:04d}"], "2y")
+        try:
+            ing._download_close_volume(["QZOVER"], "2y")
+            raise AssertionError("a name past the hour's allowance was downloaded")
+        except ing.NoDataError as exc:
+            assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+        assert len(fy.downloads) == cap, f"{len(fy.downloads)} downloads, cap {cap}"
+        ing._download_close_volume(["AAPL"], "2y")
+        assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
+        clock = ing.time.monotonic
+        ing.time.monotonic = lambda: clock() + 3601
+        try:
+            ing._download_close_volume(["QZOVER"], "2y")
+        finally:
+            ing.time.monotonic = clock
+        assert fy.downloads[-1] == ["QZOVER"], "an hour on the allowance must come back"
+        ing._NEW_NAMES.clear()
+        for i in range(cap):
+            ing._download_close_volume([f"QY{i:04d}"], "2y")
+        try:
+            ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
+            raise AssertionError("a held-back name was dropped from its basket without a word")
+        except ing.NoDataError as exc:
+            assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+        ing._download_close_volume(["QY0000"], "max")
+        assert fy.downloads[-1] == ["QY0000"], "a name let in this hour waits for its other periods"
 
 
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():

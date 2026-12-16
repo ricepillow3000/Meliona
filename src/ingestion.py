@@ -359,11 +359,28 @@ RETRY_PAUSE = 0.5
 
 # a made-up symbol is never cached, so asking for it again and again spent the
 # day's yahoo budget (security review, 2026-11-12). a name that came back empty
-# isn't asked for again for 15 minutes - except suggested names, so an outage
-# can't lock out a real one. made-up names that change every time can still
-# spend it; presets are warmed and cached, so they keep working.
 NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
+
+NEW_NAMES_PER_HOUR = 100
+_NEW_NAMES: dict[str, float] = {}
+_NEW_LOCK = threading.Lock()
+BUSY_MSG = ("Many new symbols were looked up in the last hour, so this basket waits "
+            "for now. Suggested symbols still load; try yours again within the hour.")
+
+
+def _hold_back_past_allowance(names: list[str], known: set[str]) -> None:
+    """let unknown names in while this hour's allowance lasts. one held back
+    stops the whole basket with BUSY_MSG: dropping it quietly would cache the
+    basket without it for hours and blame the visitor's spelling."""
+    clock = time.monotonic()
+    with _NEW_LOCK:
+        for name in [n for n, t in _NEW_NAMES.items() if clock - t >= 3600]:
+            del _NEW_NAMES[name]
+        new = [n for n in dict.fromkeys(names) if n not in known and n not in _NEW_NAMES]
+        if len(_NEW_NAMES) + len(new) > NEW_NAMES_PER_HOUR:
+            raise NoDataError(BUSY_MSG)
+        _NEW_NAMES.update(dict.fromkeys(new, clock))
 
 
 def _download_close_volume(tickers: list[str], period: str,
@@ -403,6 +420,7 @@ def _download_close_volume(tickers: list[str], period: str,
         check_budget()
         from src.pairing import DEFENSIVE_ANCHOR_TICKERS   # here: pairing -> risk -> ingestion
         known = set(SUGGESTIONS) | set(DEFENSIVE_ANCHOR_TICKERS)
+        _hold_back_past_allowance(missing, known)
         ask = missing
         # no retry next to an isin: the name may be "empty" because yfinance
         # filed it under the isin, and asking again would add it twice

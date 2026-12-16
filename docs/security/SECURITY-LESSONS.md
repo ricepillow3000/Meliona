@@ -135,10 +135,12 @@ quietly:
 | Health exemption by prefix | `/_stcore/healthX...` skipped the HTTP cap | exact path | same as row 1 |
 | Made-up symbols spend the day's Yahoo budget | never cached, asked for 3 times each | an all-empty download is not retried; a name that came back empty is not asked again for 15 minutes (suggested names exempt, so an outage cannot lock out a real one) | `test_made_up_symbols_cannot_spend_the_days_yahoo_budget` |
 
-**Accepted, said plainly:** a script inventing NEW made-up symbols on every rerun can still spend the web process's
-5,000-request day. Presets and cached baskets keep working (the warmer has its own budget and the cache serves
-them); only newly typed names wait until UTC midnight. Closing it needs a per-visitor outbound budget, which
-yfinance's download threads make hard to attribute - left until there is evidence of abuse.
+**Closed 2026-12-16 (launch review):** a script inventing NEW made-up symbols on every rerun could still spend the
+web process's 5,000-request day, so suggested names went dark too. Names we don't suggest now share an hourly
+allowance (`NEW_NAMES_PER_HOUR` = 100 names an hour, at most 2,400 a day, half the budget); past it the basket waits and the
+visitor is told why, while suggested names keep the other half. It is site-wide, not per visitor (yfinance's
+threads don't say who asked), so a flood can make typed names wait up to an hour - never the suggestions
+(`test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget`, mutation M60).
 
 ### 2026-11-13: full back-end audit (four cold readers: CI and supply chain, the data path, HTML/JS sinks, serve.py and netguard)
 No way in: no visitor text reaches HTML, a file path, a URL or a log line unchecked; the map's `esc()` held against
