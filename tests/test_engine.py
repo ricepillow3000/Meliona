@@ -6755,7 +6755,7 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
                 return i
             except ing.NoDataError:
                 pass
-        raise AssertionError("the hour's allowance never ran out")
+        raise AssertionError("the allowance never ran out")
 
     with _FakeYahoo() as fy:
         ing._requests_spent = lambda: cost * sum(len(d) for d in fy.downloads)
@@ -6767,7 +6767,7 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
             n = len(fy.downloads)
             try:
                 ing._download_close_volume(["QZOVER"], "2y")
-                raise AssertionError("a name past the hour's allowance was downloaded")
+                raise AssertionError("a name past the allowance was downloaded")
             except ing.NoDataError as exc:
                 assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
             assert len(fy.downloads) == n
@@ -6826,6 +6826,33 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
             sent = cost * sum(len(d) for d in fy.downloads[n:])
             spent = sum(c for _, c in ing._NEW_SPENT)
             assert sent and spent >= sent, f"an isin basket made {sent} requests but spent {spent}"
+
+            import threading
+            ing._NEW_SPENT[:] = [(clock(), cap - cost)]
+            n, slow = len(fy.downloads), ing.yf.download
+            gate, inside, crashed = threading.Barrier(30), threading.Barrier(30, timeout=60), []
+
+            def crowd(k):
+                gate.wait()
+                try:
+                    ing._download_close_volume([f"QT{k:02d}{i:02d}" for i in range(25)], "2y")
+                except ing.NoDataError:
+                    pass
+                except Exception as exc:
+                    crashed.append(repr(exc))
+
+            ing.yf.download = lambda *a, **k: (inside.wait(), slow(*a, **k))[1]
+            try:
+                runners = [threading.Thread(target=crowd, args=(k,)) for k in range(30)]
+                for r in runners:
+                    r.start()
+                for r in runners:
+                    r.join()
+            finally:
+                ing.yf.download = slow
+            assert not crashed, crashed[:3]
+            rush = cost * sum(len(d) for d in fy.downloads[n:])
+            assert rush <= cost, f"30 baskets at once spent {rush} with {cost} left"
         finally:
             ing.time.monotonic, ing._requests_spent = clock, real_spent
             globals()["_fake_history"] = real_hist

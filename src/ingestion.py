@@ -361,6 +361,7 @@ NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
 
 NEW_REQUESTS_PER_DAY = 2400
+REQUESTS_PER_NEW_NAME = 10
 _NEW_SPENT: list[tuple[float, int]] = []
 _NEW_LOCK = threading.Lock()
 BUSY_MSG = ("Many new symbols were looked up today, so this basket waits for now. "
@@ -375,24 +376,28 @@ def _requests_spent() -> int:
     return budget_status()["spent"]
 
 
-def _needs_new_name_allowance(names: list[str], known: set[str]) -> bool:
+def _needs_new_name_allowance(names: list[str], known: set[str]) -> int:
     """a basket asking yahoo for any unknown name pays for every request it
-    makes from a rolling day's 2,400, half netguard's 5,000; one basket can go
-    over by its own cost. past it the whole basket waits: dropping one name quietly
-    would cache the basket without it for hours and blame the visitor's spelling."""
+    makes from a rolling day's 2,400, half netguard's 5,000. it books a made-up
+    name's ~10 requests each up front, under the lock, so baskets running at once
+    can't all pass, and the real count is settled after. past it the whole basket
+    waits: dropping one name quietly would cache the basket without it for hours
+    and blame the visitor's spelling. returns what was booked."""
     clock = time.monotonic()
     with _NEW_LOCK:
         _NEW_SPENT[:] = [(t, c) for t, c in _NEW_SPENT if clock - t < 86400]
         if all(n in known for n in names):
-            return False
-        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_DAY:
+            return 0
+        booked = REQUESTS_PER_NEW_NAME * len(names)
+        if sum(c for _, c in _NEW_SPENT) + booked > NEW_REQUESTS_PER_DAY:
             raise NewNamesBusy(BUSY_MSG)
-        return True
+        _NEW_SPENT.append((clock, booked))
+        return booked
 
 
 def _spend_new_name_allowance(requests: int) -> None:
     with _NEW_LOCK:
-        _NEW_SPENT.append((time.monotonic(), max(0, requests)))
+        _NEW_SPENT.append((time.monotonic(), requests))
 
 
 def _download_close_volume(tickers: list[str], period: str,
@@ -467,7 +472,7 @@ def _download_close_volume(tickers: list[str], period: str,
             if not ask or not came_back and not attempt:
                 break
         if pays:
-            _spend_new_name_allowance(_requests_spent() - before)
+            _spend_new_name_allowance(max(0, _requests_spent() - before) - pays)
         if use_cache:
             if len(_NO_DATA) > 10_000:
                 _NO_DATA.clear()

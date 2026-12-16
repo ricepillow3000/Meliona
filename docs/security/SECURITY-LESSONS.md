@@ -142,7 +142,8 @@ ISIN basket's whole re-pull and the same names asked again 15 minutes on all cou
 (`NEW_REQUESTS_PER_DAY` = 2,400, half the budget; an hourly one let a 25-name basket each hour spend 6,000). Past it
 the basket waits with a plain message (or shows its saved copy, if it has one), and suggested names keep the other
 half. It is site-wide, not per visitor (yfinance's threads don't say who asked), so a flood can make typed names
-wait up to a day - never the suggestions; a basket running when it fills can overshoot by its own requests
+wait up to a day - never the suggestions. Each basket books ~10 requests a name up front under one lock, so 30
+baskets at once can't all slip in before any is charged; the real count is settled after
 (`test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget`, mutation M60).
 
 ### 2026-11-13: full back-end audit (four cold readers: CI and supply chain, the data path, HTML/JS sinks, serve.py and netguard)
