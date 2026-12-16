@@ -130,15 +130,22 @@ quietly:
 | Upload route still open | `maxUploadSize = 1` capped each file, not their number. Streamlit's XSRF check there compares cookie with header and nothing else, so a made-up pair passes (reproduced: forged pair reached the route, 400 "invalid session" instead of 403) and a script parks files in RAM until the session ends | `/_stcore/upload_file` is hidden (404) in `serve.py`; the outside-in probe PUTs a forged upload | `test_the_security_review_holes_in_serve_stay_closed`, `security_probe` |
 | Redirects contacted before checked | curl followed hops itself; netguard refused an off-list or `http` host only after it was contacted | netguard follows redirects one hop at a time and checks each BEFORE contacting it (5 hops max); budget counter locked | `test_a_redirect_off_the_allowlist_is_refused` |
 | Client picks its own address | only the first `X-Forwarded-For` line was read | every line is read, the proxy's last hop wins; an IPv6 /64 counts as one address | same as row 1 |
+| One visitor counts as many (live, 2026-12-16) | Railway's `X-Forwarded-For` ends in its own proxy hop, which changes per connection: one runner opened 324 sessions in 150s, never refused | `X-Real-IP` wins (Railway forum threads say the edge sets it to the client and replaces a client's copy; the docs were not reachable); the last `X-Forwarded-For` hop only when there is none, said in the log | `test_one_visitor_is_one_address_behind_railways_rotating_proxy_hops`, mutation M61, and the daily XFF check, whose hold runner fakes a fresh `X-Real-IP` every time so the limit only holds if the edge replaces it |
 | Rate-limit tables unbounded | a flood of fresh addresses kept every row and was rescanned on each request; `warned` never shrank | trimmed at most once a second, quietest addresses first, `warned` pruned | same as row 1 |
 | 16 MB widget state per message | compression lets a tiny frame unpack to a 16 MB list the ticker box processes name by name | messages over 256 KB are closed (1009); the box cuts its list to 100 before any work | same as row 1 |
 | Health exemption by prefix | `/_stcore/healthX...` skipped the HTTP cap | exact path | same as row 1 |
 | Made-up symbols spend the day's Yahoo budget | never cached, asked for 3 times each | an all-empty download is not retried; a name that came back empty is not asked again for 15 minutes (suggested names exempt, so an outage cannot lock out a real one) | `test_made_up_symbols_cannot_spend_the_days_yahoo_budget` |
 
-**Accepted, said plainly:** a script inventing NEW made-up symbols on every rerun can still spend the web process's
-5,000-request day. Presets and cached baskets keep working (the warmer has its own budget and the cache serves
-them); only newly typed names wait until UTC midnight. Closing it needs a per-visitor outbound budget, which
-yfinance's download threads make hard to attribute - left until there is evidence of abuse.
+**Closed 2026-12-16 (launch review):** a script inventing NEW made-up symbols on every rerun could still spend the
+web process's 5,000-request day, so suggested names went dark too. A basket that asks Yahoo for any name we don't
+suggest now pays for every request it really makes (netguard's own count, so a made-up name's ~10 requests, an
+ISIN basket's whole re-pull and the same names asked again 15 minutes on all count) from a rolling day's allowance
+(`NEW_REQUESTS_PER_DAY` = 2,400, half the budget; an hourly one let a 25-name basket each hour spend 6,000). Past it
+the basket waits with a plain message (or shows its saved copy, if it has one), and suggested names keep the other
+half. It is site-wide, not per visitor (yfinance's threads don't say who asked), so a flood can make typed names
+wait up to a day - never the suggestions. Each basket books ~10 requests a name up front under one lock, so 30
+baskets at once can't all slip in before any is charged; the real count is settled after
+(`test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget`, mutation M60).
 
 ### 2026-11-13: full back-end audit (four cold readers: CI and supply chain, the data path, HTML/JS sinks, serve.py and netguard)
 No way in: no visitor text reaches HTML, a file path, a URL or a log line unchecked; the map's `esc()` held against

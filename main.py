@@ -902,22 +902,22 @@ if not st.session_state.get("_booted"):
      four tiles lift from face-down to face-forward, the headline and its
      line slide in from the left, one after another. This style block
      renders solely on the un-booted first pass, so Streamlit reruns never
-     replay the arrival. It starts .55s in, as the boot veil (which holds .3s
-     and fades over .55s) is half gone - earlier, it played behind the veil.
+     replay the arrival. It starts .2s in, as the boot veil (one .3s fade) is
+     half gone - earlier, it played behind the veil.
      Scoped to #hero so the skeleton's copies hold still;
      fill "backwards", so once landed the hover states own the transform. */
-  #hero .hero-crest { animation: lift-face .9s cubic-bezier(.2,.8,.2,1) .6s backwards; }
-  #hero .hline { animation: from-left .95s cubic-bezier(.16,1,.3,1) backwards; }
-  #hero .hline:nth-child(1) { animation-delay: .73s; }
-  #hero .hline:nth-child(2) { animation-delay: .85s; }
-  #hero .hero-sub { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.01s backwards; }
-  #hero .cta-btn { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.15s backwards; }
-  #hero .hero-ctas .cta-link { animation: from-left .95s cubic-bezier(.16,1,.3,1) 1.27s backwards; }
-  #hero .hstat { animation: lift-face .85s cubic-bezier(.2,.8,.2,1) backwards; }
-  #hero .hstat:nth-child(1) { animation-delay: .89s; }
-  #hero .hstat:nth-child(2) { animation-delay: .99s; }
-  #hero .hstat:nth-child(3) { animation-delay: 1.09s; }
-  #hero .hstat:nth-child(4) { animation-delay: 1.19s; }
+  :is(#hero) .hero-crest { animation: lift-face .9s cubic-bezier(.2,.8,.2,1) .2s backwards; }
+  :is(#hero) .hline { animation: from-left .95s cubic-bezier(.16,1,.3,1) backwards; }
+  :is(#hero) .hline:nth-child(1) { animation-delay: .33s; }
+  :is(#hero) .hline:nth-child(2) { animation-delay: .45s; }
+  :is(#hero) .hero-sub { animation: from-left .95s cubic-bezier(.16,1,.3,1) .61s backwards; }
+  :is(#hero) .cta-btn { animation: from-left .95s cubic-bezier(.16,1,.3,1) .75s backwards; }
+  :is(#hero) .hero-ctas .cta-link { animation: from-left .95s cubic-bezier(.16,1,.3,1) .87s backwards; }
+  :is(#hero) .hstat { animation: lift-face .85s cubic-bezier(.2,.8,.2,1) backwards; }
+  :is(#hero) .hstat:nth-child(1) { animation-delay: .49s; }
+  :is(#hero) .hstat:nth-child(2) { animation-delay: .59s; }
+  :is(#hero) .hstat:nth-child(3) { animation-delay: .69s; }
+  :is(#hero) .hstat:nth-child(4) { animation-delay: .79s; }
 </style>""", unsafe_allow_html=True)
 else:
     # Hold the veil's slot. Streamlit keys every element by its position, so

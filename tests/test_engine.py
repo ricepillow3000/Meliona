@@ -499,6 +499,7 @@ class _FakeYahoo:
         # test ages a stamp by, whatever time the suite really runs
         ing._now = lambda: PINNED_NOW
         ing._NO_DATA.clear()                    # no empty name remembered from another test
+        ing._NEW_SPENT.clear()
         ing.RETRY_PAUSE = 0.0                   # no real waiting in a unit test
         real_download = ing.yf.download
 
@@ -5844,6 +5845,42 @@ def test_the_skeleton_paints_first_and_the_hero_lifts_it():
         f"static/ is served to the public; keep it to public files: {served}"
 
 
+def test_the_veil_hands_off_to_the_hero_fast():
+    """Owner, ME-44: the skeleton showed a little long on first load. The veil
+    held .3 s and then faded .55 s after the hero arrived, and the hero's own
+    arrival waited for it behind that. The hand-off is one short fade now, and
+    the hero's first arrival starts as it begins."""
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    css = (root / "static" / "app.css").read_text(encoding="utf-8")
+    rule = re.search(r"#boot-skel\s*\{[^}]*?transition:\s*opacity\s+([\d.]+)s\s+[\w-]+(?:\s+([\d.]+)s)?",
+                     css).groups()
+    assert float(rule[0]) + float(rule[1] or 0) <= 0.35, \
+        f"the veil takes {rule} to hand off to the hero"
+    main = (root / "main.py").read_text(encoding="utf-8")
+    block = main.split(".hero-crest { animation", 1)[1].split("</style>", 1)[0]
+    delays = [float(a or b) for a, b in re.findall(
+        r"animation-delay:\s*([\d.]+)s|\)\s+([\d.]+)s backwards", block)]
+    assert min(delays) <= 0.35, f"the hero's first arrival waits {min(delays)}s"
+
+
+def test_the_server_pays_the_heavy_imports_before_the_first_visitor():
+    """Owner, ME-44: the first visitor after each restart paid ~1.3 s of
+    imports (scipy, yfinance, plotly) before the hero was sent. serve.py runs in
+    the same process as main.py, so it loads them at start, where Railway's
+    health-gated deploy absorbs them."""
+    import subprocess
+    import sys
+    root = pathlib.Path(__file__).resolve().parent.parent
+    out = subprocess.run(
+        [sys.executable, "-c",
+         "import serve, sys; print([m in sys.modules for m in "
+         "('scipy.stats', 'scipy.optimize', 'yfinance', 'plotly.graph_objects')])"],
+        cwd=root, capture_output=True, text=True, timeout=120, check=True).stdout.strip()
+    assert out == "[True, True, True, True]", \
+        f"serve.py leaves scipy/yfinance/plotly for the first visitor: {out}"
+
+
 def test_a_running_script_is_visible_to_the_visitor():
     """John, 2026-10-19: "the loading wheel has no animation or no clear
     noticeable visual that it is loading". Streamlit's running indicator lives
@@ -6727,6 +6764,137 @@ def test_made_up_symbols_cannot_spend_the_days_yahoo_budget():
             globals()["_fake_history"] = real_hist
 
 
+def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
+    """2026-12-16 launch review: the 11-12 fix only remembers a name that came
+    back empty, so a script typing a NEW made-up name each time still spent the
+    5,000-request day and suggested names went dark for everyone. Yahoo
+    requests made for baskets with names we do not suggest share a rolling
+    day's allowance that leaves at least half the day to suggested names. It counts
+    real requests (one made-up name costs about ten), the same made-up names
+    asked again, and an isin basket's every name; past it the basket waits with
+    a reason, or shows its saved copy, and a suggested name still loads."""
+    import src.ingestion as ing
+    import src.netguard as ng
+
+    cap, cost = ing.NEW_REQUESTS_PER_DAY, 13
+    assert 0 < cap <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
+    real_spent, real_hist = ing._requests_spent, globals()["_fake_history"]
+    clock = ing.time.monotonic
+
+    def later(seconds):
+        ing.time.monotonic = lambda: clock() + seconds
+
+    def fill(prefix):
+        for i in range(cap + 1):
+            try:
+                ing._download_close_volume([f"{prefix}{i:04d}"], "2y")
+            except ing.NewNamesBusy:
+                return i
+            except ing.NoDataError:
+                pass
+        raise AssertionError("the allowance never ran out")
+
+    with _FakeYahoo() as fy:
+        ing._requests_spent = lambda: cost * sum(len(d) for d in fy.downloads)
+        globals()["_fake_history"] = lambda t, years=2.0: (
+            __import__("yfinance.utils", fromlist=["x"]).empty_df() if t.startswith("QV")
+            else real_hist(t, years))
+        try:
+            assert fill("QZ") == cap // cost, "the allowance must count requests, not names"
+            n = len(fy.downloads)
+            try:
+                ing._download_close_volume(["QZOVER"], "2y")
+                raise AssertionError("a name past the allowance was downloaded")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+            assert len(fy.downloads) == n
+            ing._download_close_volume(["AAPL"], "2y")
+            assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
+            later(86401)
+            ing._download_close_volume(["QZOVER"], "2y")
+            assert fy.downloads[-1] == ["QZOVER"], "a day on the allowance must come back"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            n, big = len(fy.downloads), [f"QU{i:04d}" for i in range(ing.MAX_UNIVERSE)]
+            for hour in range(24):
+                later(hour * 3600)
+                try:
+                    ing._download_close_volume(big, "2y", use_cache=False)
+                except ing.NoDataError:
+                    pass
+            ing.time.monotonic = clock
+            day = cost * sum(len(d) for d in fy.downloads[n:])
+            assert day <= cap + cost * ing.MAX_UNIVERSE, f"one visitor's big basket spent {day} in a day"
+
+            ing._NEW_SPENT.clear()
+            fill("QV")
+            n = len(fy.downloads)
+            later(ing.NO_DATA_TTL + 1)
+            try:
+                ing._download_close_volume(["QV0000"], "2y")
+                raise AssertionError("a made-up name was asked again for free 15 minutes on")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+            assert len(fy.downloads) == n, "the same made-up names were downloaded again"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            fill("QY")
+            try:
+                ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
+                raise AssertionError("a held-back name was dropped from its basket without a word")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+
+            ing._NEW_SPENT.clear()
+            old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            fill("QW")
+            ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
+            stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
+
+            ing._NEW_SPENT.clear()
+            n = len(fy.downloads)
+            try:
+                ing._download_close_volume(["AAPL", "MSFT", "US0000000AA1"], "2y")
+            except ing.NoDataError:
+                pass
+            sent = cost * sum(len(d) for d in fy.downloads[n:])
+            spent = sum(c for _, c in ing._NEW_SPENT)
+            assert sent and spent >= sent, f"an isin basket made {sent} requests but spent {spent}"
+
+            import threading
+            ing._NEW_SPENT[:] = [(clock(), cap - cost)]
+            n, slow = len(fy.downloads), ing.yf.download
+            gate, inside, crashed = threading.Barrier(30), threading.Barrier(30, timeout=60), []
+
+            def crowd(k):
+                gate.wait()
+                try:
+                    ing._download_close_volume([f"QT{k:02d}{i:02d}" for i in range(25)], "2y")
+                except ing.NoDataError:
+                    pass
+                except Exception as exc:
+                    crashed.append(repr(exc))
+
+            ing.yf.download = lambda *a, **k: (inside.wait(), slow(*a, **k))[1]
+            try:
+                runners = [threading.Thread(target=crowd, args=(k,)) for k in range(30)]
+                for r in runners:
+                    r.start()
+                for r in runners:
+                    r.join()
+            finally:
+                ing.yf.download = slow
+            assert not crashed, crashed[:3]
+            rush = cost * sum(len(d) for d in fy.downloads[n:])
+            assert rush <= cost, f"30 baskets at once spent {rush} with {cost} left"
+        finally:
+            ing.time.monotonic, ing._requests_spent = clock, real_spent
+            globals()["_fake_history"] = real_hist
+
+
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():
     """2026-11-13 audit: the 11-12 fix stopped retrying a download that brought
     back nothing, but one real name in the basket brought back something, so
@@ -6863,6 +7031,268 @@ def test_the_audits_raw_newest_bar_is_its_close_until_yahoo_adjusts_it():
         assert list(lp.raw_chart("X").index) == [pd.Timestamp("2025-11-11")], "an older blank was filled"
     finally:
         lp.guarded_session = real
+
+
+def test_the_audits_second_source_is_fred_and_never_passes_in_silence():
+    """2026-12-16 launch review: every Live audit printed "SKIP ... Stooq
+    unreachable" - Stooq now wants a key - so no close was ever checked against
+    a second vendor while the docs said it was. The S&P 500 close is checked
+    against FRED's SP500 (S&P Dow Jones' official close) on the newest day both
+    have, a mismatch fails, and FRED unreachable is a SKIP said out loud."""
+    import io
+
+    import tools.live_provenance as lp
+
+    csv = "observation_date,SP500\n2026-12-11,6950.10\n2026-12-14,\n2026-12-15,6893.46\n"
+    ours = pd.Series([6950.1, 6984.58, 6893.46, 6900.0],
+                     index=pd.to_datetime(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]))
+    asked, real, start = [], lp.urllib.request.urlopen, len(lp.results)
+
+    def fred(req, timeout=None):
+        asked.append(req.full_url)
+        return io.StringIO(csv)
+
+    said = io.StringIO()
+    try:
+        lp.urllib.request.urlopen = fred
+        with __import__("contextlib").redirect_stdout(said):
+            lp.second_source("^GSPC", ours)
+            lp.second_source("AAPL", ours)
+            lp.second_source("^GSPC", ours * 1.01)
+            lp.second_source("^GSPC", ours.shift(-1).dropna())
+            lp.second_source("^GSPC", pd.concat([ours, pd.Series([7000.0], index=[pd.Timestamp("2027-01-04")])]))
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+            lp.second_source("^GSPC", ours)
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
+                __import__("http.client").client.IncompleteRead(b""))
+            lp.second_source("^GSPC", ours)
+    finally:
+        lp.urllib.request.urlopen = real
+    got = lp.results[start:]
+    del lp.results[start:]
+    assert asked == ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"] * 4, asked
+    assert [ok for _, ok, _ in got] == [True, False, False], f"a day's shift or a stale FRED passed: {got}"
+    assert "2026-12-15" in got[0][2] and "FRED" in got[0][2], got[0]
+    assert "SKIP  ^GSPC second source: FRED unreachable" in said.getvalue(), said.getvalue()
+    assert "SKIP  ^GSPC second source: FRED is behind" in said.getvalue(), said.getvalue()
+    assert said.getvalue().count("FRED unreachable") == 2, said.getvalue()
+
+
+def test_the_xff_check_fails_when_every_visitor_shares_one_address():
+    """2026-12-16 launch review: serve.py counts visitors by the last
+    X-Forwarded-For hop. If Railway's edge appended its own address there, every
+    visitor would be one address and the 31st person at once would be turned
+    away - nothing checked it. Two runners on two addresses: one uses up its
+    quota of new sessions, the other keeps knocking. The judge fails if the
+    second is turned away while the first is held, and never passes in silence."""
+    import serve
+    from tools import xff_check as xc
+
+    assert xc.NEW_SESSIONS_PER_MINUTE == serve.NEW_SESSIONS_PER_MINUTE
+
+    def run(start, oks, refused_from=None):
+        return [{"t": start + i, "ok": True} if refused_from is None or i < refused_from
+                else {"t": start + i, "ok": False, "status": 403} for i in range(oks)]
+
+    a = run(100, 120, refused_from=60)
+    fine = run(100, 120)
+    shared = [{"t": 100 + i, "ok": True} if i < 60 else {"t": 100 + i, "ok": False, "status": 403} for i in range(120)]
+    assert xc.verdict(a, fine, "1.1.1.1", "2.2.2.2")[0] == "PASS"
+    status, why = xc.verdict(a, shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, why
+    status, why = xc.verdict(run(100, 120, refused_from=55), shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, f"the knocks share the quota too: {why}"
+    assert xc.verdict(a, fine, "1.1.1.1", "1.1.1.1")[0] == "SKIP", "same address proves nothing"
+    assert xc.verdict(run(100, 120), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "the limit never held"
+    assert xc.verdict(run(100, 120, 0), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "never let in"
+    assert xc.verdict(a, run(0, 50), "1.1.1.1", "2.2.2.2")[0] == "SKIP", "no overlap proves nothing"
+    assert xc.verdict(a, [dict(e, error="timeout", ok=False) for e in fine],
+                      "1.1.1.1", "2.2.2.2")[0] == "SKIP", "network errors are not refusals"
+    edge = [dict(e, ok=False, status=502) if e["t"] == 170 else e for e in run(100, 120)]
+    assert xc.verdict(edge, fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", "a 502 from the edge is not the limit"
+    assert xc.verdict(run(100, 120, refused_from=30), fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", \
+        "refused before 60 sessions in a minute is not serve.py's limit"
+    flaky = [dict(e, ok=False, error="TimeoutError") if e["t"] % 2 else e for e in fine]
+    status, why = xc.verdict(a, flaky, "1.1.1.1", "2.2.2.2")
+    assert status != "PASS" or "got in 30 of 60" in why, why
+
+
+def test_one_visitor_is_one_address_behind_railways_rotating_proxy_hops():
+    """The XFF check on the live site (2026-12-16): one runner opened 324 sessions
+    in 150s and was never refused. Railway's edge writes X-Forwarded-For as the
+    client plus one of its own proxy hops, and that last hop changes from
+    connection to connection, so one visitor looked like many. The edge sets
+    X-Real-IP to the client itself, replacing any copy the client sent."""
+    import serve
+
+    def seen(proxy_hop, real="3.41.210.121", spoof=b"6.6.6.6"):
+        return serve.client_address({"headers": [
+            (b"x-forwarded-for", spoof + b", " + real.encode() + b", " + proxy_hop),
+            (b"x-real-ip", real.encode())]})
+
+    hops = (b"100.64.0.7", b"10.4.2.9", b"34.82.11.5")
+    assert {seen(h) for h in hops} == {"3.41.210.121"}, [seen(h) for h in hops]
+    assert seen(b"100.64.0.7", real="13.86.110.179") == "13.86.110.179", "another visitor is another address"
+    assert seen(b"10.0.0.1", real="2001:db8:1:2:aaaa::1") == "2001:db8:1:2::/64"
+    assert serve.client_address({"headers": [(b"x-real-ip", b"9.9.9.9"), (b"x-real-ip", b"8.8.8.8")]}) == "8.8.8.8"
+    import logging
+    said = []
+    handler = logging.Handler()
+    handler.emit = lambda record: said.append(record.getMessage())
+    serve.log.addHandler(handler)
+    try:
+        for _ in range(3):
+            assert serve.client_address({"headers": [(b"x-real-ip", b"not-an-ip"),
+                                                     (b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2"
+    finally:
+        serve.log.removeHandler(handler)
+    assert len(said) == 1, f"once a minute, not once a request: {said}"
+    assert any("X-Real-IP" in m for m in said) and not any("not-an-ip" in m for m in said), \
+        f"a bad X-Real-IP falls back out loud, without logging what the client sent: {said}"
+    assert serve.client_address({"headers": [(b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2", \
+        "no X-Real-IP (local, Docker): the last X-Forwarded-For hop as before"
+
+
+def test_the_live_hold_runner_fakes_its_x_real_ip_so_a_pass_proves_the_edge_replaces_it():
+    """serve.py trusts X-Real-IP because Railway's edge is said to set it and
+    replace a client's copy (forum threads, not docs). If it did not, a client
+    could dodge the limit with a fresh fake each time, or aim a victim's address
+    to lock them out. On the live site the hold runner sends a random fake from
+    a documentation range every time, so the limit holding proves the edge
+    replaced it. A normal visitor (knock) and local runs send none."""
+    import ipaddress
+
+    from tools import xff_check as xc
+
+    sent = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_connect(url, **kw):
+        sent.append(kw.get("additional_headers") or {})
+        return Conn()
+
+    real_connect, real_run, real_ip = xc.connect, xc.run, xc.public_ip
+    try:
+        xc.connect = fake_connect
+        for _ in range(20):
+            xc.knock_once("https://x", None, spoof=True)
+        fakes = {h["X-Real-IP"] for h in sent}
+        assert len(fakes) > 5, fakes
+        assert all(ipaddress.ip_address(f) in ipaddress.ip_network("203.0.113.0/24") for f in fakes), fakes
+        sent.clear()
+        xc.knock_once("https://x", None)
+        xc.knock_once("http://x", "1.1.1.1")
+        assert sent == [{}, {"X-Forwarded-For": "1.1.1.1"}], sent
+
+        asked = []
+        xc.run = lambda site, seconds, every, hop, spoof=False: asked.append((hop, spoof)) or []
+        xc.public_ip = lambda: "0"
+        import os
+        import tempfile
+        out = os.path.join(tempfile.mkdtemp(), "o.json")
+        saved = os.environ.pop("GITHUB_RUN_ID", None)
+        try:
+            for argv in (["hold", "https://x", out], ["knock", "https://x", out],
+                         ["hold", "http://x", out, "--as-hop", "1.1.1.1"]):
+                xc.main(argv)
+        finally:
+            if saved is not None:
+                os.environ["GITHUB_RUN_ID"] = saved
+        assert asked == [(None, True), (None, False), ("1.1.1.1", False)], asked
+    finally:
+        xc.connect, xc.run, xc.public_ip = real_connect, real_run, real_ip
+
+
+def test_the_xff_runners_wait_for_each_other_before_knocking():
+    """The first live run (2026-12-16) queued the runners one after the other:
+    knock was done before hold began, so nothing overlapped and nothing was
+    proved. Each runner now waits until its partner's job is running, and gives
+    up out loud when the partner never starts or has already finished."""
+    from tools import xff_check as xc
+
+    class Clock:
+        now = 0.0
+
+        def time(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.now += seconds
+
+    def jobs_after(starts_at, status="in_progress"):
+        return lambda: [{"name": "runner (hold)", "status": "in_progress"},
+                        {"name": "runner (knock)", "status": status if clock.now >= starts_at else "queued"}]
+
+    real = xc.time
+    try:
+        clock = xc.time = Clock()
+        assert xc.wait_for_partner(jobs_after(95), "runner (knock)") == ""
+        assert 95 <= clock.now < 120
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(10**6), "runner (knock)")
+        assert "never started" in why and clock.now <= xc.PARTNER_WAIT + 30, why
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(0, "completed"), "runner (knock)")
+        assert "already finished" in why and clock.now == 0, why
+        clock.now = 0.0
+
+        def broken():
+            raise OSError("api down")
+        why = xc.wait_for_partner(broken, "runner (knock)")
+        assert "could not read" in why, why
+        clock.now = 0.0
+        assert "never started" in xc.wait_for_partner(lambda: [], "runner (knock)")
+    finally:
+        xc.time = real
+
+    import io
+    import os
+    import tempfile
+    from contextlib import redirect_stdout
+    asked, real_wait, real_env = [], xc.wait_for_partner, dict(os.environ)
+    real_run, real_ip = xc.run, xc.public_ip
+    try:
+        xc.run, xc.public_ip = (lambda *a: []), (lambda: "0")
+        os.environ.update(GITHUB_RUN_ID="1", GITHUB_REPOSITORY="o/r", GITHUB_TOKEN="x")
+        xc.wait_for_partner = lambda jobs, partner: asked.append(partner) or "runner (x) already finished"
+        out, said = os.path.join(tempfile.mkdtemp(), "o.json"), io.StringIO()
+        with redirect_stdout(said):
+            codes = [xc.main([mode, "http://x", out]) for mode in ("hold", "knock")]
+        assert asked == ["runner (knock)", "runner (hold)"], asked
+        assert codes == [1, 1] and said.getvalue().count("SKIP") == 2, said.getvalue()
+    finally:
+        xc.wait_for_partner, xc.run, xc.public_ip = real_wait, real_run, real_ip
+        os.environ.clear()
+        os.environ.update(real_env)
+
+
+def test_the_audits_newest_bar_failure_shows_yahoos_last_raw_bars():
+    """Live audit, 2026-12-16: the newest-bar check failed and its line only said Yahoo's
+    newest finished day was the 14th - not what Yahoo sent. A failure has to show
+    the raw bars it judged, stamp, close and adjusted close, blanks included."""
+    import tools.live_provenance as lp
+
+    res = {"meta": {"exchangeTimezoneName": "America/New_York"},
+           "timestamp": [1797258600, 1797345000, 1797431400],
+           "indicators": {"quote": [{"close": [100.0, None, None]}],
+                          "adjclose": [{"adjclose": [99.5, None, None]}]}}
+    payload = {"chart": {"result": [res]}}
+    real = lp.guarded_session
+    try:
+        lp.guarded_session = lambda: type("S", (), {"get": lambda self, url, timeout=30: type("R", (), {"json": lambda self: payload})()})()
+        tail = lp.raw_chart("SPY").attrs["tail"]
+    finally:
+        lp.guarded_session = real
+    assert tail == ["2026-12-14 09:30 close 100.0 adj 99.5", "2026-12-15 09:30 close nan adj nan",
+                    "2026-12-16 09:30 close nan adj nan"], tail
+    src = open("tools/live_provenance.py", encoding="utf-8").read()
+    assert 'raw.attrs.get("tail")' in src, "the newest-bar failure line does not show Yahoo's raw bars"
 
 
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
@@ -8583,6 +9013,30 @@ def test_the_mutation_harness_refuses_a_copy_that_is_red_before_any_bug():
         mc.first_red, mc.run = real
 
 
+def test_the_mutation_copy_lists_the_same_files_git_does():
+    """The harness copies the repo without .git, and a test that asks
+    git for the file list (added 2026-12-04) errored in that copy. So the
+    harness stopped at its control run every week from 2026-12-07 on and
+    planted no bug. A copy must answer `git ls-files` like the checkout."""
+    import subprocess
+    import tempfile
+
+    import tools.mutation_check as mc
+
+    def listed(where):
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=where, capture_output=True, text=True)
+        assert out.returncode == 0, f"git ls-files failed in {where}: {out.stderr.strip()}"
+        return {n for n in out.stdout.split("\0") if n}
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left_out = ("data/", "logs/")
+    want = {n for n in listed(root) if not n.startswith(left_out) and "__pycache__" not in n}
+    with tempfile.TemporaryDirectory(prefix="mut-test-") as tmp:
+        copy = pathlib.Path(tmp) / "repo"
+        mc.make_copy(copy)
+        assert listed(copy) == want
+
+
 def test_var_reads_the_loss_tail_and_cvar_averages_the_days_at_or_past_it():
     """M16/M18: VaR read at the 95th percentile (the gains) and a CVaR tail
     that skipped the VaR day both stayed green: CVaR >= VaR still held."""
@@ -9068,6 +9522,10 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
     import tempfile
 
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         repo = tmp / "work" / "Meliona"
@@ -9092,9 +9550,9 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n"
             "pathlib.Path(sys.argv[1], h, 'commit-msg').write_text('exec python3 gate.py')\n", encoding="utf-8")
 
-        def start():
-            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
-            return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
+        def start(path=os.environ["PATH"]):
+            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo), "PATH": path}
+            return subprocess.run([bash, ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
         out = start()
@@ -9119,17 +9577,56 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin", elsewhere], check=True)
             start()
             assert not gate.exists(), f"an installer in a folder that is not my vault on github.com ({elsewhere}) must never run"
+        subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
+                        "https://github.com/ricepillow3000/second-brain-vault.git"], check=True)
+        start(_windows_pythons(tmp / "winbin", broken=("python3",), working=("python",)))
+        assert gate.exists(), "on Windows python3 is often the Microsoft Store stub that only fails: install the gate with python"
+        gate.unlink()
+        (gate.parent / "commit-msg").unlink()
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 
 
-def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
-    """CodeRabbit on #117: the builder trusted a gate that might not be there,
-    and CLAUDE.md gave a hand-made squash two different coins."""
+def _windows_pythons(folder, broken, working):
+    """A PATH like a Windows laptop's: each name in broken is the Microsoft Store
+    stub that only fails, each name in working runs this Python."""
+    import os
+    import sys
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in broken:
+        (folder / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8", newline="\n")
+        (folder / name).chmod(0o755)
+    for name in working:
+        (folder / name).write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8", newline="\n")
+        (folder / name).chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def test_the_hook_tests_run_on_a_windows_laptop_too():
+    """John runs local sessions on Windows, where python -m tools.check must pass too,
+    or the Stop hook blocks every turn. A script written with os.linesep gets a CRLF
+    shebang Git Bash refuses, and a bare "bash" is missing in PowerShell."""
+    import ast
+    tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "write_text" and node.args:
+            first = node.args[0]
+            head = first.value if isinstance(first, ast.Constant) else \
+                first.values[0].value if isinstance(first, ast.JoinedStr) and isinstance(first.values[0], ast.Constant) else ""
+            if isinstance(head, str) and head.startswith("#!"):
+                assert any(k.arg == "newline" and isinstance(k.value, ast.Constant) and k.value.value == "\n" for k in node.keywords), \
+                    f"line {node.lineno}: write a script with newline=\"\\n\", or Windows writes a CRLF shebang Git Bash cannot run"
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "run" and node.args and isinstance(node.args[0], ast.List) \
+                and node.args[0].elts and isinstance(node.args[0].elts[0], ast.Constant) and node.args[0].elts[0].value in ("bash", "/bin/bash"):
+            raise AssertionError(f'line {node.lineno}: run bash as shutil.which("bash") and skip the test when it is None, '
+                                 "so a Windows run without Git Bash on PATH skips instead of failing")
+
+
+def test_the_merge_coin_rules_agree():
+    """CodeRabbit on #117: CLAUDE.md gave a hand-made squash two different coins."""
     root = pathlib.Path(__file__).resolve().parent.parent
-    builder = (root / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
-    assert "git rev-parse --git-path hooks" in builder and "stop and tell John" in builder, \
-        "builder.md: before the first commit, check gate.py is in the hooks folder, or stop and tell John"
     claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
     assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
     assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
@@ -9179,6 +9676,383 @@ def test_the_engine_is_introduced_once_in_few_words():
     words = len(re.findall(r"[A-Za-z0-9&;'-]+", plain))
     assert words <= 100, f"{words} words between the showcase and the engine controls; the budget is 100"
     assert "Above is the evidence" not in text, "the section heading restates what the page just showed"
+
+
+def test_pstack_runs_the_work_not_the_old_pod():
+    """John, 2026-12-16: pstack is the workflow, not my agents; keep only the coin
+    flip and the 3 checks. Nothing here may send an agent to the old pod."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left = [n for n in ("builder", "researcher", "verifier", "reviewer") if (root / ".claude" / "agents" / f"{n}.md").exists()]
+    assert not left, f"delete the old pod agents {left}: pstack's own agents do that work"
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    prompt = (root / ".claude" / "hooks" / "every-prompt.sh").read_text(encoding="utf-8")
+    for name, text in (("CLAUDE.md", claude), (".claude/hooks/every-prompt.sh", prompt)):
+        for old in ("Pod-Workflow", "Pod Workflow", "Orchestrator of one pod", "researcher, builder", "verify-first"):
+            assert old.lower() not in text.lower(), f"{name} still sends agents to the old pod ({old}): point it at pstack"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack, \
+        "CLAUDE.md: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
+    assert "official /pstack:poteto-mode" in prompt and "loads by itself" in prompt and "pstack:poteto-agent" in prompt, \
+        "the every-prompt hook says the official poteto-mode loads by itself each session, and Claude uses pstack's agents"
+    assert "skills/pstack" not in prompt, \
+        "the every-prompt hook points each prompt at the official /pstack:poteto-mode only, never the backup copy"
+    for kept in ("coinflip-commit.sh", "git gate", "stop-check.sh", "report-check.py"):
+        assert kept in claude, f"CLAUDE.md must keep the coin flip and the 3 checks ({kept})"
+
+def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
+    """Lauren Tan's pstack comes only from cursor/plugins, Claude never adds its
+    own co-author line, and the session-start and every-prompt hooks stay."""
+    import json
+    root = pathlib.Path(__file__).resolve().parent.parent
+    settings = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings.get("extraKnownMarketplaces") == {
+        "cursor-plugins": {"source": {"source": "github", "repo": "cursor/plugins"}, "autoUpdate": True}}, \
+        ".claude/settings.json: register only the official cursor/plugins marketplace, never a pstack fork"
+    assert settings.get("enabledPlugins") == {"pstack@cursor-plugins": True}, \
+        ".claude/settings.json: enable pstack@cursor-plugins"
+    assert settings.get("includeCoAuthoredBy") is False, \
+        ".claude/settings.json: includeCoAuthoredBy false, so only the coin adds a co-author line"
+    hooks = settings.get("hooks", {})
+    commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
+    assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 1",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 2",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 3"], \
+        "keep the session-start hook, install the official plugin where it is missing, then load its poteto-mode"
+    assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
+    assert commands.get("Stop") == [
+        "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
+        'grep -qs report-check.py "$HOME/.claude/settings.json" || for p in python3 python py; do "$p" -c "" 2>/dev/null && exec "$p" "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"; done'], \
+        "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test, on a laptop too (~ not /root, and python when python3 is the Windows Store stub)"
+
+
+def test_only_the_official_pstack_plugin_and_no_copy_of_it():
+    """John, 2026-12-16: official only. Every session installs Lauren Tan's plugin from
+    github.com/cursor/plugins; the repo keeps no partial or hand-made copy of it."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    assert not (root / ".claude" / "skills" / "pstack").exists(), \
+        "delete .claude/skills/pstack/: a partial copy is not the official plugin, pstack-install.sh installs the real one"
+    texts = {p: (root / p).read_text(encoding="utf-8") for p in (
+        "CLAUDE.md", ".claude/hooks/every-prompt.sh", ".claude/hooks/pstack-install.sh", ".claude/skills/THIRD_PARTY.md")}
+    for name, text in texts.items():
+        assert "skills/pstack" not in text and "`pstack/`" not in text, f"{name} still points at the deleted pstack copy"
+
+
+def test_every_session_starts_in_the_official_poteto_mode():
+    """John, 2026-12-16: poteto-mode on in every session without typing it. The hook
+    hands the official plugin's own SKILL.md to the session whole, never a copy.
+    Claude Code cuts one hook's context to a 2 KB preview past 10,000 characters
+    (measured: 9,900 whole, 10,100 cut) and joins parallel hooks in the order they
+    finish, so each part stands alone and says which part it is."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    assert "*.sh text eol=lf" in (root / ".gitattributes").read_text(encoding="utf-8"), \
+        ".gitattributes: keep *.sh text eol=lf, or a Windows checkout turns every hook into CRLF syntax errors"
+    hook = root / ".claude" / "hooks" / "poteto-mode-on.sh"
+    assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        home = pathlib.Path(tmp)
+        cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
+
+        def parts(path=os.environ["PATH"], home_dir=home):
+            got = []
+            for part in ("1", "2", "3"):
+                out = subprocess.run([bash, str(hook), part], env={**os.environ, "HOME": str(home_dir), "USERPROFILE": str(home), "PATH": path},
+                                     capture_output=True, text=True)
+                assert out.returncode == 0, "the hook never blocks a session"
+                if out.stdout.strip():
+                    data = json.loads(out.stdout)["hookSpecificOutput"]
+                    assert data["hookEventName"] == "SessionStart", "answer as SessionStart JSON"
+                    assert len(data["additionalContext"]) < 10000, \
+                        "keep each part under 10,000 characters: past that Claude Code shows only a 2 KB preview"
+                    got.append(data["additionalContext"])
+            return got
+
+        missing = parts()
+        assert len(missing) == 1 and "not installed" in missing[0], \
+            "with no plugin installed, say so once (part 1), so the session tells John instead of working without it"
+
+        def install(version, text):
+            skill = cache / version / "skills" / "poteto-mode"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text(text, encoding="utf-8")
+            return skill
+
+        official = "".join(f"rule line {n}\n" for n in range(600)) + "x" * 12000 + "\nLAST PLAYBOOK LINE\n"
+        skill = install("0.15.51", official)
+        install("0.9.2", "old playbook\n")
+        install("latest", "not a version\n")
+        (cache / "0.16.0").mkdir()
+        (cache / "manifest.json").write_text("{}", encoding="utf-8")
+        got = parts()
+        total = len(got)
+        assert total == 3, "a long skill and a line longer than one part both split under the limit"
+        for n, text in enumerate(got, 1):
+            assert f"part {n} of {total}" in text and "any order" in text and f"Base directory for this skill: {skill}" in text \
+                and "0.15.51" in text, \
+                "every part stands alone (parts arrive in the order they finish): its number, the version, the folder, and how to read them"
+        assert "".join(text.split("\n\n", 1)[1] for text in got) == official, \
+            "the parts, read in part order without their headers, are the official SKILL.md exactly: every line once, in order"
+
+        shutil.rmtree(cache)
+        install("0.15.51", "".join(f"long rule {n:05d}\n" for n in range(3000)))
+        got = parts()
+        assert len(got) == 3 and "read the rest" in got[2].lower() and "from line" in got[2], \
+            "past 3 parts, part 3 says where in the official file to keep reading"
+
+        shutil.rmtree(cache)
+        install("latest", "the only install\n")
+        assert "the only install" in "".join(parts()), "a folder not named like a version still loads when it is the only install"
+
+        assert "the only install" in "".join(parts(home_dir=home / "not-the-plugin-home")), \
+            "on Git Bash HOME can differ from the Windows user folder Claude Code installs into: look in USERPROFILE too"
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win1", broken=("python3",), working=("python",)))), \
+            "on Windows python3 is often the Microsoft Store stub that only fails: fall back to python"
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win2", broken=("python3", "python"), working=("py",)))), \
+            "with only the py launcher working, use py"
+
+        (cache / "latest" / "skills" / "poteto-mode" / "SKILL.md").write_text("", encoding="utf-8")
+        empty = parts()
+        assert len(empty) == 1 and "empty" in empty[0], "an empty SKILL.md (an update half done) says so once instead of going quiet"
+
+        no_python = parts(path=str(home / "empty"))
+        assert len(no_python) == 1 and "python3" in no_python[0], \
+            "without python3, still tell the session poteto-mode did not load instead of going quiet"
+
+def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
+    """Each commit gets one real coin: the script's own when no git gate is
+    installed, the gate's when it is (the gate strips any line the script adds)."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    script = root / ".claude" / "hooks" / "coinflip-commit.sh"
+    assert script.is_file() and os.access(script, os.X_OK), ".claude/hooks/coinflip-commit.sh must exist and be executable"
+    trailer = "Co-Authored-By: Claude <noreply@anthropic.com>"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        for key, value in (("user.name", "Test Owner"), ("user.email", "owner@users.noreply.github.com"),
+                           ("commit.gpgsign", "false"), ("core.hooksPath", str(repo / ".git" / "hooks"))):
+            subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, env=env)
+
+        def commit(*args):
+            return subprocess.run([bash, str(script), "--allow-empty", *args], cwd=repo, env=env,
+                                  capture_output=True, text=True)
+
+        def last():
+            return subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%an <%ae>%n%B"],
+                                  capture_output=True, text=True, env=env).stdout
+
+        coins = []
+        for n in range(40):
+            assert commit("-m", f"I made commit {n}").returncode == 0, "a plain commit through the script must work"
+            body = last()
+            assert body.startswith("Test Owner <owner@users.noreply.github.com>"), "commit as the configured git user"
+            coins.append(trailer in body)
+            assert body.count("Co-Authored-By") == int(coins[-1]), "tails adds exactly one co-author line, heads none"
+        assert any(coins) and not all(coins), "40 flips must show both sides: the coin is random"
+        assert any(a == b for a, b in zip(coins, coins[1:])), "the coin never takes turns: it is random, not alternating"
+
+        before = last()
+        refused = commit("-m", f"I sneaked one in\n\n{trailer}")
+        assert refused.returncode != 0 and last() == before, "refuse a message that already carries a co-author line"
+        for skip in ("--no-verify", "--no-veri", "--no-v", "-n", "-nm", "-an"):
+            out = commit(skip, "I skipped the gate")
+            assert out.returncode != 0 and last() == before and "no-verify" in out.stderr, \
+                f"refuse {skip}: skipping the hooks skips the gate and its coin"
+
+        for fine in (["-mnits"], ["-amnesia"], ["-mno"], ["-m", "-n flag removed"], ["-m", "-nice cleanup"]):
+            assert commit(*fine).returncode == 0, f"{fine} is a normal commit: the n is message text, not -n"
+        (repo / "-n.txt").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "--", "-n.txt"], check=True, env=env)
+        assert commit("-m", "I added a file", "--", "-n.txt").returncode == 0, "a file name after -- is never a flag"
+
+        tracked = repo / "f.txt"
+        for n in range(16):
+            tracked.write_text(f"{n}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, env=env)
+            out = subprocess.run([bash, str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
+                                 capture_output=True, text=True)
+            assert out.returncode == 0, f"a commit naming files after -- must work on heads and tails: {out.stderr.strip()}"
+            assert last().count("Co-Authored-By") == int("tails" in out.stderr), "with files after --, tails still lands the co-author line"
+
+        hooks = repo / ".git" / "hooks"
+        (hooks / "gate.py").write_text("", encoding="utf-8")
+        (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8", newline="\n")
+        (hooks / "commit-msg").chmod(0o644)
+        out = commit("-m", "I have a gate that git will not run")
+        assert out.returncode == 0, "a commit with a non-executable gate hook still goes through"
+        if os.name != "nt":
+            assert "left to the git gate" not in out.stderr, \
+                "git skips a commit-msg hook that is not executable: then the script must flip the coin itself (Git for Windows reads the #! line instead)"
+        (hooks / "commit-msg").chmod(0o755)
+        for n in range(12):
+            out = commit("-m", f"I left the coin to the gate {n}")
+            assert out.returncode == 0 and "gate" in (out.stdout + out.stderr).lower(), "say the gate flips the coin"
+            assert "Co-Authored-By" not in last(), "with the gate installed the script adds nothing: one coin, the gate's"
+        shutil.rmtree(hooks)
+
+
+def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
+    """The Stop hook runs python -m tools.check when the branch has changes,
+    exits 2 with the failing lines when it fails, and lets a second stop through."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    hook = root / ".claude" / "hooks" / "stop-check.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/stop-check.sh must exist and be executable"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, mark = pathlib.Path(tmp) / "repo", pathlib.Path(tmp) / "ran"
+        (repo / "tools").mkdir(parents=True)
+        (repo / "tools" / "__init__.py").write_text("", encoding="utf-8")
+        (repo / "tools" / "check.py").write_text(
+            "import os, pathlib, sys\n"
+            "pathlib.Path(os.environ['STOP_MARK']).write_text('x')\n"
+            "bad = pathlib.Path('broken').exists()\n"
+            "print('FAIL  tests' if bad else 'PASS  tests')\n"
+            "sys.exit(1 if bad else 0)\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com",
+                        "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base"], check=True, env=env)
+
+        def stop(active=False, path=env["PATH"]):
+            mark.unlink(missing_ok=True)
+            run = subprocess.run([bash, str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
+                                 env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark), "PATH": path},
+                                 capture_output=True, text=True)
+            return run.returncode, run.stderr, mark.exists()
+
+        assert stop() == (0, "", False), "nothing changed on the branch: let the turn end without running the checks"
+        (repo / "note.txt").write_text("change\n", encoding="utf-8")
+        code, _, ran = stop()
+        assert (code, ran) == (0, True), "a change with passing checks ends the turn"
+        (repo / "broken").write_text("", encoding="utf-8")
+        code, err, ran = stop()
+        assert code == 2 and ran and "FAIL  tests" in err, "a failing check exits 2 and shows the failing lines"
+        assert stop(active=True) == (0, "", False), "a stop already continued by this hook goes through: no endless loop"
+        (repo / "broken").unlink()
+        code, err, ran = stop(path=_windows_pythons(pathlib.Path(tmp) / "winbin", broken=("python",), working=("python3",)))
+        assert (code, ran) == (0, True), \
+            f"a python that is only the Windows Store stub is not a failed check: run tools.check with a python that works ({err.strip()})"
+
+
+def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
+    """The two new sections are added, and every older rule heading is still there."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    for heading in ("## Second brain (read first)", "## Four rules for every change", "## Design work starts here",
+                    "## What this is", "## Commands", "## Architecture", "## Security posture", "## Launch operations",
+                    "## Non-negotiable project constraints", "## Workflow conventions", "## Commits (John, 2026-11-28"):
+        assert heading in claude, f"CLAUDE.md lost the section {heading}"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "/pstack:poteto-mode" in pstack and "/pstack:unslop" in pstack \
+        and "python -m tools.check" in pstack, \
+        "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode first, tools.check and unslop before done)"
+    assert "claude plugin install pstack@cursor-plugins" in pstack and "report-check.py" in pstack, \
+        "CLAUDE.md: say the official plugin comes first (and how to install it) and that Stop also runs the writing check"
+    assert "pstack-install.sh" in pstack and "own copy of pstack" in pstack, \
+        "CLAUDE.md: name pstack-install.sh and say each session runs its own copy of pstack and its agents"
+    coin = claude.partition("## 50/50 Commit Coin-Flip Rule")[2].partition("\n## ")[0]
+    assert ".claude/hooks/coinflip-commit.sh" in coin, "CLAUDE.md: add ## 50/50 Commit Coin-Flip Rule naming the script"
+    assert "--no-verify" in coin, "CLAUDE.md: say the coin-flip script refuses --no-verify"
+
+
+def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
+    """The vault's report-check.py rides in Meliona too, so every session here
+    gets it: over 250 words, or over 80 with no table or diagram, goes back once."""
+    import json
+    import subprocess
+    import sys
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "report-check.py"
+    assert hook.is_file(), "copy the vault's .claude/hooks/report-check.py into .claude/hooks/"
+
+    def verdict(reply, active=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = pathlib.Path(tmp) / "t.jsonl"
+            rows = [{"type": "user", "message": {"role": "user", "content": "go"}},
+                    {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": reply}]}}]
+            log.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(hook)], capture_output=True, text=True,
+                                 input=json.dumps({"transcript_path": str(log), "stop_hook_active": active}))
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)["reason"] if run.stdout.strip() else ""
+
+    words = " ".join(["word"] * 300)
+    assert "Shorten" in verdict(words), "a 300-word report goes back to be shortened"
+    assert "visual" in verdict(" ".join(["word"] * 100)), "100 words with no picture goes back for one"
+    assert verdict(" ".join(["word"] * 100) + "\n\n| a | b |\n|---|---|\n| 1 | 2 |") == "", "a short report with a table ends the turn"
+    assert verdict(words, active=True) == "", "a stop this hook already sent back goes through: no endless loop"
+
+
+def test_every_session_installs_the_official_pstack():
+    """Cloud skips project plugins, so pstack-install.sh adds Lauren Tan's official
+    plugin from github.com/cursor/plugins wherever it is missing, and does nothing
+    where it is already there."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    hook = root / ".claude" / "hooks" / "pstack-install.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/pstack-install.sh must exist and be executable"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        calls, listed = tmp / "calls", tmp / "listed"
+        fake = tmp / "claude"
+        fake.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\npwd >> "{tmp}/where"\n'
+                        f'[ "$1 $2" = "plugin list" ] && [ -f "{listed}" ] && echo "  > pstack@cursor-plugins"\nexit 0\n',
+                        encoding="utf-8", newline="\n")
+        fake.chmod(0o755)
+        env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"}
+
+        def run():
+            calls.unlink(missing_ok=True)
+            out = subprocess.run([bash, str(hook)], env=env, capture_output=True, text=True, cwd=root)
+            assert out.returncode == 0, "the install hook never blocks a session start"
+            return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+        timer = tmp / "timeout"
+        timer.write_text(f'#!/bin/sh\necho "timeout $1" >> "{calls}"\nshift\nexec "$@"\n', encoding="utf-8", newline="\n")
+        timer.chmod(0o755)
+        assert run() == ["timeout 60", "plugin list", "timeout 60", "plugin marketplace add cursor/plugins",
+                         "timeout 60", "plugin install pstack@cursor-plugins --scope user"], \
+            "with pstack missing, add only the official cursor/plugins marketplace and install pstack@cursor-plugins, each under timeout 60 so a stalled download never holds up the session start"
+        listed.write_text("", encoding="utf-8")
+        assert run() == ["timeout 60", "plugin list"], "with the official pstack already installed, change nothing"
+        where = set((tmp / "where").read_text(encoding="utf-8").split())
+        assert str(root) not in where, \
+            "run claude plugin commands from $HOME: run inside the repo they can rewrite its .claude/settings.json pin"
 
 
 if __name__ == "__main__":

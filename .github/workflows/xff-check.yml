@@ -1,0 +1,59 @@
+name: XFF check
+
+on:
+  schedule:
+    - cron: "41 15 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/xff_check.py", ".github/workflows/xff-check.yml"]
+
+permissions:
+  contents: read
+
+env:
+  SITE_URL: https://summer-2026-quant-project-risk-engine-blueprint-production.up.railway.app
+
+jobs:
+  runner:
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      matrix:
+        mode: [hold, knock]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install websockets==17.4
+      - run: python -m tools.xff_check ${{ matrix.mode }} "$SITE_URL" ${{ matrix.mode }}.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xff-${{ matrix.mode }}
+          path: ${{ matrix.mode }}.json
+
+  judge:
+    needs: runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install websockets==17.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: xff-*
+          merge-multiple: true
+      - run: python -m tools.xff_check judge hold.json knock.json
