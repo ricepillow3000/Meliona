@@ -84,6 +84,44 @@ for (const spec of widthArg.split(',')) {
     for (const k of ['side', 'hud', 'inspector', 'chips']) if (hit(plot, P[k]) > 4) found.push(`${k} lies on the plot`);
     const ticks = { l: plot.l - 20, r: plot.r + 20, t: cv.top + (H - PAD.b + 5) * sy, b: cv.top + (H - PAD.b + 20) * sy };
     if (hit(ticks, P.chips) > 4) found.push('chips cover the beta tick labels');
+    const nameOverlaps = (tag) => {
+      const proto = CanvasRenderingContext2D.prototype, real = proto.fillText, realClear = proto.clearRect;
+      const names = new Set([...DEMO.assets.flatMap((a) => [a.t, a.f]), 'Portfolio']);
+      const guides = /^(\d+(\.\d+)?%|68% of runs end inside|A bad day loses.*|Danger line)$/;
+      const lists = new Map();
+      proto.clearRect = function (...args) { lists.delete(this.canvas); return realClear.apply(this, args); };
+      proto.fillText = function (txt, x, y, ...rest) {
+        if (names.has(txt) || guides.test(txt)) {
+          const w = this.measureText(txt).width, left = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x;
+          if (!lists.has(this.canvas)) lists.set(this.canvas, []);
+          lists.get(this.canvas).push({ txt, cv: this.canvas, l: left, r: left + w, t: y - 9, b: y + 2 });
+        }
+        return real.call(this, txt, x, y, ...rest);
+      };
+      try { drawFog(); drawIntel(); } finally { proto.fillText = real; proto.clearRect = realClear; }
+      const boxes = [...lists.values()].flat(), bad = [];
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((c) => {
+        if (hit(a, c) > 1) bad.push(`${a.txt}/${c.txt}`);
+      }));
+      if (bad.length) found.push(`names${tag}: labels drawn over each other: ${bad.slice(0, 6).join(', ')}`);
+      const low = new Set(boxes.filter((x) => Number(getComputedStyle(x.cv).zIndex) <= Number(getComputedStyle(document.getElementById('cvAnim')).zIndex)).map((x) => x.cv.id));
+      if (low.size) found.push(`names${tag}: labels are painted under the trails (${[...low].join(', ')})`);
+    };
+    nameOverlaps('');
+    const real = DEMO.assets.slice();
+    const seed = real[0];
+    const base0 = { ...DEMO.base };
+    const kinds = ['Archetype', 'Chimera', 'Anchor Names'];
+    const mid = S.cloud.mean;
+    for (let i = 1; i <= 6; i++) DEMO.assets.push({ ...seed, t: `CL${i}`, f: kinds[i % 3], b: mid[0] + 0.015 * i, v: mid[1] + 0.006 * (i % 3) });
+    const isoY = toY(ISO_LEVELS[0] * Math.sqrt(252) / 1.645);
+    for (let i = 1; i <= 3; i++) DEMO.assets.push({ ...seed, t: `LN${i}`, f: kinds[i % 3], b: fromX(PAD.l + 30 + 30 * i), v: fromY(isoY - 2) });
+    DEMO.base.beta = mid[0] + 0.02; DEMO.base.vol = mid[1] - 0.01;
+    nameOverlaps(' (names on the rings and the guide line)');
+    Object.assign(DEMO.base, base0);
+    DEMO.assets.length = 0;
+    DEMO.assets.push(...real);
+    drawFog(); drawIntel();
     // every control must take a click where it is painted
     for (const id of ['btnRun', 'btnExplain', 'selCal', 'tgAtmo', 'tgMarks', 'tgLinks']) {
       const el = document.getElementById(id);
