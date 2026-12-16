@@ -126,11 +126,11 @@ These come from the project's design intent and should guide any feature work, n
 
 ## pstack & Verification Workflow
 
-Lauren Tan's pstack is pinned in `.claude/settings.json` (`pstack@cursor-plugins`, from the official `cursor/plugins` repo only, never a fork). Cloud sessions skip project plugins, so `.claude/skills/pstack/` holds a text-only copy of its `poteto-mode` and `unslop` playbooks.
+Lauren Tan's official pstack plugin is pinned in `.claude/settings.json` (`pstack@cursor-plugins`, from the official `cursor/plugins` repo only, never a fork), and the official plugin always comes first. Cloud sessions skip project plugins, so where `/pstack:poteto-mode` is missing, install the official one with `claude plugin marketplace add cursor/plugins` and `claude plugin install pstack@cursor-plugins` (it loads from the next session). `.claude/skills/pstack/` is only a text-only backup of its `poteto-mode` and `unslop` playbooks for a session that cannot install it.
 
 - Before any non-trivial code edit, bug fix or refactor, run `/pstack:poteto-mode`, or follow `.claude/skills/pstack/` when the plugin is not loaded. Its helper agents are this repo's pod (researcher, builder, verifier, reviewer, per the vault's Pod Workflow): give each piece of work to one of them once, never to a pod agent and a pstack agent both.
 - Never call a task done until `python -m tools.check` passes and `/pstack:unslop` (or `.claude/skills/pstack/skills/unslop/SKILL.md`) has been run over the prose you wrote. Clean the code the same way: no dead code, unused imports or AI comment bloat (ruff and the git gate catch most of it).
-- The Stop hook (`.claude/hooks/stop-check.sh`) runs `python -m tools.check` when the branch has changes and exits 2 on a fail, so a turn cannot end on broken code. It lets the second stop through, so it never loops.
+- Three checkers guard every turn: my git gate (installed by the session-start hook), the Stop hook `.claude/hooks/stop-check.sh` (runs `python -m tools.check` when the branch has changes and exits 2 on a fail, so a turn cannot end on broken code) and the vault's writing check `.claude/hooks/report-check.py` (sends back a report over 250 words, or over 80 with no table or diagram). Both Stop hooks let the second stop through, so they never loop.
 - Where pstack and this file, `.claude/workflow.md` or the Pod Workflow disagree, this repo's rules win.
 
 ## 50/50 Commit Coin-Flip Rule

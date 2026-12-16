@@ -39,6 +39,10 @@
           {
             "type": "command",
             "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh"
+          },
+          {
+            "type": "command",
+            "command": "grep -qs report-check.py /root/.claude/settings.json || python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py\""
           }
         ]
       }

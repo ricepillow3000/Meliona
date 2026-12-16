@@ -9151,8 +9151,10 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
     assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"], "keep the session-start hook"
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
-    assert commands.get("Stop") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh"], \
-        "add the Stop hook that runs python -m tools.check"
+    assert commands.get("Stop") == [
+        "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
+        'grep -qs report-check.py /root/.claude/settings.json || python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"'], \
+        "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test"
 
 
 def test_the_pstack_fallback_is_lauren_tans_text_and_no_code():
@@ -9281,8 +9283,39 @@ def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
     assert "/pstack:poteto-mode" in pstack and ".claude/skills/pstack/" in pstack and "/pstack:unslop" in pstack \
         and "python -m tools.check" in pstack, \
         "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode or the fallback first, tools.check and unslop before done)"
+    assert "claude plugin install pstack@cursor-plugins" in pstack and "report-check.py" in pstack, \
+        "CLAUDE.md: say the official plugin comes first (and how to install it) and that Stop also runs the writing check"
     coin = claude.partition("## 50/50 Commit Coin-Flip Rule")[2].partition("\n## ")[0]
     assert ".claude/hooks/coinflip-commit.sh" in coin, "CLAUDE.md: add ## 50/50 Commit Coin-Flip Rule naming the script"
+
+
+def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
+    """The vault's report-check.py rides in Meliona too, so every session here
+    gets it: over 250 words, or over 80 with no table or diagram, goes back once."""
+    import json
+    import subprocess
+    import sys
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "report-check.py"
+    assert hook.is_file(), "copy the vault's .claude/hooks/report-check.py into .claude/hooks/"
+
+    def verdict(reply, active=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = pathlib.Path(tmp) / "t.jsonl"
+            rows = [{"type": "user", "message": {"role": "user", "content": "go"}},
+                    {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": reply}]}}]
+            log.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(hook)], capture_output=True, text=True,
+                                 input=json.dumps({"transcript_path": str(log), "stop_hook_active": active}))
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)["reason"] if run.stdout.strip() else ""
+
+    words = " ".join(["word"] * 300)
+    assert "Shorten" in verdict(words), "a 300-word report goes back to be shortened"
+    assert "visual" in verdict(" ".join(["word"] * 100)), "100 words with no picture goes back for one"
+    assert verdict(" ".join(["word"] * 100) + "\n\n| a | b |\n|---|---|\n| 1 | 2 |") == "", "a short report with a table ends the turn"
+    assert verdict(words, active=True) == "", "a stop this hook already sent back goes through: no endless loop"
 
 
 if __name__ == "__main__":
