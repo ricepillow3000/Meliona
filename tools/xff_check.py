@@ -1,0 +1,118 @@
+"""
+Does the live site tell visitors apart? serve.py counts each visitor by the
+last X-Forwarded-For hop. If Railway's edge put its own address there, every
+visitor would share one address and the 31st person at once would be refused.
+
+Two GitHub runners on two addresses run at the same time:
+  hold   opens new sessions until this address's 60-a-minute quota is used up,
+         and keeps it used up;
+  knock  opens one session every few seconds.
+  judge  reads both logs: if knock was turned away while hold's quota was used
+         up, every visitor is one address (FAIL). It never passes in silence:
+         same address or no overlap is a SKIP that fails the run.
+
+.github/workflows/xff-check.yml runs it once a day, by hand, and on a push that
+changes the check itself - never on other pushes, since it holds one runner's
+quota on the live site while it runs.
+
+    python -m tools.xff_check hold  SITE_URL hold.json  [--as-hop IP]
+    python -m tools.xff_check knock SITE_URL knock.json [--as-hop IP]
+    python -m tools.xff_check judge hold.json knock.json
+
+--as-hop adds an X-Forwarded-For hop, for a local run against serve.py with no
+proxy in front; behind Railway's edge it changes nothing.
+"""
+
+import http.client
+import json
+import sys
+import time
+from pathlib import Path
+
+from websockets.exceptions import InvalidHandshake, InvalidStatus
+from websockets.sync.client import connect
+
+SECONDS = 150
+NEW_SESSIONS_PER_MINUTE = 60
+REFUSED = 403
+
+
+def knock_once(site: str, hop: str | None) -> dict:
+    """one session handshake, closed at once. refused = the server said no
+    before the handshake finished; any other failure is an error, not a refusal."""
+    url = site.rstrip("/").replace("https://", "wss://").replace("http://", "ws://") + "/_stcore/stream"
+    headers = {"X-Forwarded-For": hop} if hop else None
+    event = {"t": time.time(), "ok": True}
+    try:
+        with connect(url, origin=site.rstrip("/"), subprotocols=["streamlit"],
+                     additional_headers=headers, open_timeout=15):
+            pass
+    except InvalidStatus as exc:
+        event.update(ok=False, status=exc.response.status_code)
+    except (InvalidHandshake, OSError, TimeoutError) as exc:
+        event.update(ok=False, error=type(exc).__name__)
+    return event
+
+
+def run(site: str, seconds: float, every: float, hop: str | None) -> list[dict]:
+    events, end = [], time.time() + seconds
+    while time.time() < end:
+        events.append(knock_once(site, hop))
+        time.sleep(every)
+    return events
+
+
+def public_ip() -> str:
+    conn = http.client.HTTPSConnection("api.ipify.org", timeout=20)
+    try:
+        conn.request("GET", "/")
+        return conn.getresponse().read().decode().strip()
+    finally:
+        conn.close()
+
+
+def verdict(hold: list[dict], knock: list[dict], ip_hold: str, ip_knock: str) -> tuple[str, str]:
+    """PASS, FAIL or SKIP with the reason, from the two runners' logs."""
+    if ip_hold == ip_knock:
+        return "SKIP", f"both runners came from {ip_hold}, so this proves nothing"
+    if not any(e["ok"] for e in hold):
+        return "FAIL", "the site never let a session in, so the check itself is broken"
+    held = [e["t"] for e in hold if e.get("status") == REFUSED]
+    if not held:
+        return "FAIL", f"{len(hold)} sessions from one address in {SECONDS}s and the limit never held"
+    start, end = held[0], hold[-1]["t"]
+    during = [e for e in knock if start <= e["t"] <= end]
+    refused = [e for e in during if e.get("status") == REFUSED]
+    if refused:
+        return "FAIL", (f"the second runner ({ip_knock}) was turned away {len(refused)} of {len(during)} times "
+                        f"while the first ({ip_hold}) was held: the site sees every visitor as one address")
+    let_in = sum(e["ok"] for e in hold if start - 60 <= e["t"] < start)
+    if let_in < NEW_SESSIONS_PER_MINUTE:
+        return "FAIL", (f"the first runner was turned away after {let_in} sessions in a minute, "
+                        f"not {NEW_SESSIONS_PER_MINUTE}: that is not serve.py's limit")
+    if sum(e["ok"] for e in during) < 3:
+        return "SKIP", f"only {len(during)} knocks fell while the first runner was held, too few to tell"
+    first = next(i for i, e in enumerate(hold) if e["t"] == start) + 1
+    return "PASS", (f"the first runner ({ip_hold}) was held from its session {first} on, "
+                    f"and the second ({ip_knock}) got in {sum(e['ok'] for e in during)} of {len(during)} times meanwhile")
+
+
+def main(argv: list[str]) -> int:
+    mode = argv[0]
+    if mode == "judge":
+        logs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in argv[1:3]]
+        status, why = verdict(logs[0]["events"], logs[1]["events"], logs[0]["ip"], logs[1]["ip"])
+        print(f"{status}  visitors are told apart by address: {why}")
+        return 0 if status == "PASS" else 1
+    site, out = argv[1], argv[2]
+    hop = argv[argv.index("--as-hop") + 1] if "--as-hop" in argv else None
+    events = run(site, SECONDS, 0.2 if mode == "hold" else 3.0, hop)
+    ip = hop or public_ip()
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump({"ip": ip, "events": events}, fh)
+    print(f"{mode}: {len(events)} knocks from {ip}, {sum(not e['ok'] for e in events)} turned away")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

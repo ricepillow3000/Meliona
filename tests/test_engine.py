@@ -7041,6 +7041,45 @@ def test_the_audits_second_source_is_fred_and_never_passes_in_silence():
     assert said.getvalue().count("FRED unreachable") == 2, said.getvalue()
 
 
+def test_the_xff_check_fails_when_every_visitor_shares_one_address():
+    """2026-12-16 launch review: serve.py counts visitors by the last
+    X-Forwarded-For hop. If Railway's edge appended its own address there, every
+    visitor would be one address and the 31st person at once would be turned
+    away - nothing checked it. Two runners on two addresses: one uses up its
+    quota of new sessions, the other keeps knocking. The judge fails if the
+    second is turned away while the first is held, and never passes in silence."""
+    import serve
+    from tools import xff_check as xc
+
+    assert xc.NEW_SESSIONS_PER_MINUTE == serve.NEW_SESSIONS_PER_MINUTE
+
+    def run(start, oks, refused_from=None):
+        return [{"t": start + i, "ok": True} if refused_from is None or i < refused_from
+                else {"t": start + i, "ok": False, "status": 403} for i in range(oks)]
+
+    a = run(100, 120, refused_from=60)
+    fine = run(100, 120)
+    shared = [{"t": 100 + i, "ok": True} if i < 60 else {"t": 100 + i, "ok": False, "status": 403} for i in range(120)]
+    assert xc.verdict(a, fine, "1.1.1.1", "2.2.2.2")[0] == "PASS"
+    status, why = xc.verdict(a, shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, why
+    status, why = xc.verdict(run(100, 120, refused_from=55), shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, f"the knocks share the quota too: {why}"
+    assert xc.verdict(a, fine, "1.1.1.1", "1.1.1.1")[0] == "SKIP", "same address proves nothing"
+    assert xc.verdict(run(100, 120), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "the limit never held"
+    assert xc.verdict(run(100, 120, 0), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "never let in"
+    assert xc.verdict(a, run(0, 50), "1.1.1.1", "2.2.2.2")[0] == "SKIP", "no overlap proves nothing"
+    assert xc.verdict(a, [dict(e, error="timeout", ok=False) for e in fine],
+                      "1.1.1.1", "2.2.2.2")[0] == "SKIP", "network errors are not refusals"
+    edge = [dict(e, ok=False, status=502) if e["t"] == 170 else e for e in run(100, 120)]
+    assert xc.verdict(edge, fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", "a 502 from the edge is not the limit"
+    assert xc.verdict(run(100, 120, refused_from=30), fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", \
+        "refused before 60 sessions in a minute is not serve.py's limit"
+    flaky = [dict(e, ok=False, error="TimeoutError") if e["t"] % 2 else e for e in fine]
+    status, why = xc.verdict(a, flaky, "1.1.1.1", "2.2.2.2")
+    assert status != "PASS" or "got in 30 of 60" in why, why
+
+
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
     """Live audit run 86 (2026-10-28): Yahoo stamps a London FX day at its local midnight, 23:00 UTC the
     evening before while Britain is on summer time. raw_chart added the meta's gmtoffset, which is only
