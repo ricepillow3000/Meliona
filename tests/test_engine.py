@@ -9168,7 +9168,7 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
     assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
                                             "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
-                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode.sh"], \
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh"], \
         "keep the session-start hook, install the official plugin where it is missing, then load its poteto-mode"
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
@@ -9195,8 +9195,8 @@ def test_every_session_starts_in_the_official_poteto_mode():
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
-    hook = root / ".claude" / "hooks" / "poteto-mode.sh"
-    assert hook.is_file(), "add .claude/hooks/poteto-mode.sh: it loads the official poteto-mode at session start"
+    hook = root / ".claude" / "hooks" / "poteto-mode-on.sh"
+    assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
     with tempfile.TemporaryDirectory() as tmp:
         home = pathlib.Path(tmp)
         run = lambda: subprocess.run(["bash", str(hook)], env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
