@@ -6885,6 +6885,29 @@ def test_the_audits_raw_reader_skips_yahoos_empty_bar_for_a_day_not_yet_traded()
     assert got == {pd.Timestamp("2026-12-14"): 99.5, pd.Timestamp("2026-12-15"): 101.0}, got
 
 
+def test_the_audits_newest_bar_failure_shows_yahoos_last_raw_bars():
+    """The same audit still failed after that fix, and its line only said Yahoo's
+    newest finished day was the 14th - not what Yahoo sent. A failure has to show
+    the raw bars it judged, stamp, close and adjusted close, blanks included."""
+    import tools.live_provenance as lp
+
+    res = {"meta": {"exchangeTimezoneName": "America/New_York"},
+           "timestamp": [1797258600, 1797345000, 1797431400],
+           "indicators": {"quote": [{"close": [100.0, None, None]}],
+                          "adjclose": [{"adjclose": [99.5, None, None]}]}}
+    payload = {"chart": {"result": [res]}}
+    real = lp.guarded_session
+    try:
+        lp.guarded_session = lambda: type("S", (), {"get": lambda self, url, timeout=30: type("R", (), {"json": lambda self: payload})()})()
+        tail = lp.raw_chart("SPY").attrs["tail"]
+    finally:
+        lp.guarded_session = real
+    assert tail == ["2026-12-14 09:30 close 100.0 adj 99.5", "2026-12-15 09:30 close nan adj nan",
+                    "2026-12-16 09:30 close nan adj nan"], tail
+    src = open("tools/live_provenance.py", encoding="utf-8").read()
+    assert 'raw.attrs.get("tail")' in src, "the newest-bar failure line does not show Yahoo's raw bars"
+
+
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
     """Live audit run 86 (2026-10-28): Yahoo stamps a London FX day at its local midnight, 23:00 UTC the
     evening before while Britain is on summer time. raw_chart added the meta's gmtoffset, which is only
