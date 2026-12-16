@@ -123,3 +123,16 @@ These come from the project's design intent and should guide any feature work, n
 - Every repo of mine, old and new: a repo I make later gets this rule in its first PR (CLAUDE.md, plus .claude/workflow.md copied from my vault) and the coin-flip auto-merge with its test (.github/scripts/test_automerge.py). Any session that finds one of my repos without them adds them in a small PR before other work. The git gate refuses a push to a ricepillow3000 repo whose .claude/workflow.md lacks this rule, and blocks a commit message that names a model or links Claude Code.
 - Team repos (like SwayForm): use this rule for my own commits there, but don't edit their files;
   ask me before changing anything that isn't mine.
+
+## pstack & Verification Workflow
+
+Lauren Tan's pstack is pinned in `.claude/settings.json` (`pstack@cursor-plugins`, from the official `cursor/plugins` repo only, never a fork). Cloud sessions skip project plugins, so `.claude/skills/pstack/` holds a text-only copy of its `poteto-mode` and `unslop` playbooks.
+
+- Before any non-trivial code edit, bug fix or refactor, run `/pstack:poteto-mode`, or follow `.claude/skills/pstack/` when the plugin is not loaded. Its helper agents are this repo's pod (researcher, builder, verifier, reviewer, per the vault's Pod Workflow): give each piece of work to one of them once, never to a pod agent and a pstack agent both.
+- Never call a task done until `python -m tools.check` passes and `/pstack:unslop` (or `.claude/skills/pstack/skills/unslop/SKILL.md`) has been run over the prose you wrote. Clean the code the same way: no dead code, unused imports or AI comment bloat (ruff and the git gate catch most of it).
+- The Stop hook (`.claude/hooks/stop-check.sh`) runs `python -m tools.check` when the branch has changes and exits 2 on a fail, so a turn cannot end on broken code. It lets the second stop through, so it never loops.
+- Where pstack and this file, `.claude/workflow.md` or the Pod Workflow disagree, this repo's rules win.
+
+## 50/50 Commit Coin-Flip Rule
+
+Make every commit with `.claude/hooks/coinflip-commit.sh` (it takes `git commit`'s own arguments, such as `-m`). It commits as the repo's configured git user and gives each commit one real coin, never taking turns. When my git gate is installed, the script leaves the coin to the gate's commit-msg hook, because the gate removes any co-author line an agent wrote and flips its own. Without the gate, the script flips with `/dev/urandom`: heads, no co-author; tails, it adds `Co-Authored-By: Claude <noreply@anthropic.com>`. `includeCoAuthoredBy` is `false` in `.claude/settings.json`, so Claude Code never adds its own line. Never write a Co-Authored-By line yourself: the script refuses a message that has one.

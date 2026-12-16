@@ -9134,6 +9134,157 @@ def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
         "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
 
 
+def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
+    """Lauren Tan's pstack comes only from cursor/plugins, Claude never adds its
+    own co-author line, and the session-start and every-prompt hooks stay."""
+    import json
+    root = pathlib.Path(__file__).resolve().parent.parent
+    settings = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings.get("extraKnownMarketplaces") == {
+        "cursor-plugins": {"source": {"source": "github", "repo": "cursor/plugins"}, "autoUpdate": True}}, \
+        ".claude/settings.json: register only the official cursor/plugins marketplace, never a pstack fork"
+    assert settings.get("enabledPlugins") == {"pstack@cursor-plugins": True}, \
+        ".claude/settings.json: enable pstack@cursor-plugins"
+    assert settings.get("includeCoAuthoredBy") is False, \
+        ".claude/settings.json: includeCoAuthoredBy false, so only the coin adds a co-author line"
+    hooks = settings.get("hooks", {})
+    commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
+    assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"], "keep the session-start hook"
+    assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
+    assert commands.get("Stop") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh"], \
+        "add the Stop hook that runs python -m tools.check"
+
+
+def test_the_pstack_fallback_is_lauren_tans_text_and_no_code():
+    """Cloud sessions skip project plugins, so .claude/skills/pstack/ carries
+    poteto-mode and unslop as plain text, with a router skill Claude finds."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    home = root / ".claude" / "skills" / "pstack"
+    assert (home / "SKILL.md").is_file(), "add the router skill .claude/skills/pstack/SKILL.md"
+    router = (home / "SKILL.md").read_text(encoding="utf-8")
+    assert router.startswith("---\nname: pstack\n"), ".claude/skills/pstack/SKILL.md: a router skill named pstack"
+    for leaf in ("skills/poteto-mode/SKILL.md", "skills/unslop/SKILL.md", "skills/poteto-mode/worker.md"):
+        assert (home / leaf).is_file() and leaf in router, f"copy {leaf} from cursor/plugins and point the router at it"
+    assert "Copyright (c) 2026 Lauren Tan" in (home / "LICENSE").read_text(encoding="utf-8"), "keep pstack's MIT LICENSE"
+    assert "github.com/cursor/plugins" in router and "CLAUDE.md" in router, \
+        "the router names its upstream and says this repo's CLAUDE.md wins"
+    code = [p.relative_to(home).as_posix() for p in home.rglob("*") if p.is_file() and p.suffix not in (".md", "")]
+    assert not code, f"the fallback is text only, leave out upstream's scripts: {code}"
+    assert "`pstack/`" in (root / ".claude" / "skills" / "THIRD_PARTY.md").read_text(encoding="utf-8"), \
+        "add pstack's row to .claude/skills/THIRD_PARTY.md"
+
+
+def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
+    """Each commit gets one real coin: the script's own when no git gate is
+    installed, the gate's when it is (the gate strips any line the script adds)."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    script = root / ".claude" / "hooks" / "coinflip-commit.sh"
+    assert script.is_file() and os.access(script, os.X_OK), ".claude/hooks/coinflip-commit.sh must exist and be executable"
+    trailer = "Co-Authored-By: Claude <noreply@anthropic.com>"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        for key, value in (("user.name", "Test Owner"), ("user.email", "owner@users.noreply.github.com"),
+                           ("commit.gpgsign", "false"), ("core.hooksPath", str(repo / ".git" / "hooks"))):
+            subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, env=env)
+
+        def commit(*args):
+            return subprocess.run(["bash", str(script), "--allow-empty", *args], cwd=repo, env=env,
+                                  capture_output=True, text=True)
+
+        def last():
+            return subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%an <%ae>%n%B"],
+                                  capture_output=True, text=True, env=env).stdout
+
+        coins = []
+        for n in range(40):
+            assert commit("-m", f"I made commit {n}").returncode == 0, "a plain commit through the script must work"
+            body = last()
+            assert body.startswith("Test Owner <owner@users.noreply.github.com>"), "commit as the configured git user"
+            coins.append(trailer in body)
+            assert body.count("Co-Authored-By") == int(coins[-1]), "tails adds exactly one co-author line, heads none"
+        assert any(coins) and not all(coins), "40 flips must show both sides: the coin is random"
+        assert any(a == b for a, b in zip(coins, coins[1:])), "the coin never takes turns: it is random, not alternating"
+
+        before = last()
+        refused = commit("-m", f"I sneaked one in\n\n{trailer}")
+        assert refused.returncode != 0 and last() == before, "refuse a message that already carries a co-author line"
+
+        hooks = repo / ".git" / "hooks"
+        (hooks / "gate.py").write_text("", encoding="utf-8")
+        (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8")
+        (hooks / "commit-msg").chmod(0o755)
+        for n in range(12):
+            out = commit("-m", f"I left the coin to the gate {n}")
+            assert out.returncode == 0 and "gate" in (out.stdout + out.stderr).lower(), "say the gate flips the coin"
+            assert "Co-Authored-By" not in last(), "with the gate installed the script adds nothing: one coin, the gate's"
+        shutil.rmtree(hooks)
+
+
+def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
+    """The Stop hook runs python -m tools.check when the branch has changes,
+    exits 2 with the failing lines when it fails, and lets a second stop through."""
+    import json
+    import os
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "stop-check.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/stop-check.sh must exist and be executable"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, mark = pathlib.Path(tmp) / "repo", pathlib.Path(tmp) / "ran"
+        (repo / "tools").mkdir(parents=True)
+        (repo / "tools" / "__init__.py").write_text("", encoding="utf-8")
+        (repo / "tools" / "check.py").write_text(
+            "import os, pathlib, sys\n"
+            "pathlib.Path(os.environ['STOP_MARK']).write_text('x')\n"
+            "bad = pathlib.Path('broken').exists()\n"
+            "print('FAIL  tests' if bad else 'PASS  tests')\n"
+            "sys.exit(1 if bad else 0)\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com",
+                        "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base"], check=True, env=env)
+
+        def stop(active=False):
+            mark.unlink(missing_ok=True)
+            run = subprocess.run(["bash", str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
+                                 env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark)},
+                                 capture_output=True, text=True)
+            return run.returncode, run.stderr, mark.exists()
+
+        assert stop() == (0, "", False), "nothing changed on the branch: let the turn end without running the checks"
+        (repo / "note.txt").write_text("change\n", encoding="utf-8")
+        code, _, ran = stop()
+        assert (code, ran) == (0, True), "a change with passing checks ends the turn"
+        (repo / "broken").write_text("", encoding="utf-8")
+        code, err, ran = stop()
+        assert code == 2 and ran and "FAIL  tests" in err, "a failing check exits 2 and shows the failing lines"
+        assert stop(active=True) == (0, "", False), "a stop already continued by this hook goes through: no endless loop"
+
+
+def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
+    """The two new sections are added, and every older rule heading is still there."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    for heading in ("## Second brain (read first)", "## Four rules for every change", "## Design work starts here",
+                    "## What this is", "## Commands", "## Architecture", "## Security posture", "## Launch operations",
+                    "## Non-negotiable project constraints", "## Workflow conventions", "## Commits (John, 2026-11-28"):
+        assert heading in claude, f"CLAUDE.md lost the section {heading}"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "/pstack:poteto-mode" in pstack and ".claude/skills/pstack/" in pstack and "/pstack:unslop" in pstack \
+        and "python -m tools.check" in pstack, \
+        "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode or the fallback first, tools.check and unslop before done)"
+    coin = claude.partition("## 50/50 Commit Coin-Flip Rule")[2].partition("\n## ")[0]
+    assert ".claude/hooks/coinflip-commit.sh" in coin, "CLAUDE.md: add ## 50/50 Commit Coin-Flip Rule naming the script"
+
+
 if __name__ == "__main__":
     import sys
 
