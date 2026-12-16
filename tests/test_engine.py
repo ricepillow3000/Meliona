@@ -6739,7 +6739,7 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
     import src.ingestion as ing
     import src.netguard as ng
 
-    cap, cost = ing.NEW_REQUESTS_PER_DAY, 10
+    cap, cost = ing.NEW_REQUESTS_PER_DAY, 13
     assert 0 < cap <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
     real_spent, real_hist = ing._requests_spent, globals()["_fake_history"]
     clock = ing.time.monotonic
