@@ -965,17 +965,31 @@ function drawIntel() {
     g.fillText('Danger line', hx - BSGN * 10, hy - 7);
   }
 
+  g.font = '10px Georgia';
+  const placedLabels = [];
+  const claim = (l, t, r, b) => {
+    const box = [l - 2, t, r + 2, b];
+    if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - PAD.b - 2) return false;
+    if (placedLabels.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) return false;
+    placedLabels.push(box);
+    return true;
+  };
+  const hx0 = toX(DEMO.base.beta), hy0 = toY(DEMO.base.vol);
+  const ptxt = 'Portfolio';
+  const pw2 = g.measureText(ptxt).width / 2 + 6;
+  placedLabels.push([hx0 - pw2, hy0 + 21, hx0 + pw2, hy0 + 34]);
+
   /* faction names ride above the fog: cluster identity is intel */
   const factions = {};
   for (const a of DEMO.assets) (factions[a.f] = factions[a.f] || []).push([toX(a.b), toY(a.v)]);
-  g.font = '10px Georgia';
   for (const f in factions) {
     const pts = factions[f];
     let cx = 0;
     for (const p of pts) cx += p[0];
     cx /= pts.length;
+    const ly = Math.min.apply(null, pts.map(p => p[1])) - 14, fw = g.measureText(f).width / 2;
+    if (!claim(cx - fw, ly - 10, cx + fw, ly + 3)) continue;
     g.fillStyle = '#B49563'; g.textAlign = 'center';
-    const ly = Math.min.apply(null, pts.map(p => p[1])) - 14;
     g.fillText(f, cx, ly);
   }
 
@@ -999,8 +1013,6 @@ function drawIntel() {
   }
 
   /* asset units - labels dodge each other in dense clusters */
-  g.font = '10px Georgia';
-  const placedLabels = [];
   for (const a of DEMO.assets) {
     const x = toX(a.b), y = toY(a.v);
     const hov = S.hoverAsset === a.t;
@@ -1018,11 +1030,7 @@ function drawIntel() {
       [x + up, y + 3, 'left'], [x - up, y + 3, 'right']];
     const spot = spots.find(([sx, sy, al]) => {
       const l = al === 'center' ? sx - tw / 2 : al === 'left' ? sx : sx - tw;
-      const box = [l - 2, sy - 10, l + tw + 2, sy + 3];
-      if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - PAD.b - 2) return false;
-      if (placedLabels.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) return false;
-      placedLabels.push(box);
-      return true;
+      return claim(l, sy - 10, l + tw, sy + 3);
     });
     if (!spot) continue;
     g.fillStyle = hov ? '#EDE9E3' : 'rgba(237,233,227,0.7)';
@@ -1032,15 +1040,12 @@ function drawIntel() {
 
   /* portfolio marker - one hairline ring + center dot (a double ring read as
      an FPS target-lock reticle). Static: the position is a fact. */
-  const hx0 = toX(DEMO.base.beta), hy0 = toY(DEMO.base.vol);
   g.strokeStyle = 'rgba(217,192,137,0.6)'; g.lineWidth = 1;
   g.beginPath(); g.arc(hx0, hy0, 9, 0, Math.PI * 2); g.stroke();
   g.fillStyle = '#EDE9E3';
   g.beginPath(); g.arc(hx0, hy0, 2.5, 0, Math.PI * 2); g.fill();
   g.font = '10px Georgia'; g.textAlign = 'center';
   /* backing plate: the label must survive the dense cluster it sits in */
-  const ptxt = 'Portfolio';
-  const pw2 = g.measureText(ptxt).width / 2 + 6;
   g.fillStyle = 'rgba(21,18,13,0.78)';
   g.fillRect(hx0 - pw2, hy0 + 21, pw2 * 2, 13);
   g.fillStyle = 'rgba(237,233,227,0.9)';
