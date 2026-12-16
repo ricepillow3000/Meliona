@@ -58,7 +58,7 @@
           },
           {
             "type": "command",
-            "command": "grep -qs report-check.py /root/.claude/settings.json || python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py\""
+            "command": "grep -qs report-check.py \"$HOME/.claude/settings.json\" || for p in python3 python; do \"$p\" -c \"\" 2>/dev/null && exec \"$p\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py\"; done"
           }
         ]
       }

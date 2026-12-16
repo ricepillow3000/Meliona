@@ -9175,8 +9175,8 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
         "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
-        'grep -qs report-check.py /root/.claude/settings.json || python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"'], \
-        "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test"
+        'grep -qs report-check.py "$HOME/.claude/settings.json" || for p in python3 python; do "$p" -c "" 2>/dev/null && exec "$p" "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"; done'], \
+        "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test, on a laptop too (~ not /root, and python when python3 is the Windows Store stub)"
 
 
 def test_only_the_official_pstack_plugin_and_no_copy_of_it():
@@ -9195,7 +9195,8 @@ def test_every_session_starts_in_the_official_poteto_mode():
     """John, 2026-12-16: poteto-mode on in every session without typing it. The hook
     hands the official plugin's own SKILL.md to the session whole, never a copy.
     Claude Code cuts one hook's context to a 2 KB preview past 10,000 characters
-    (measured: 9,900 whole, 10,100 cut), so it goes over in parts."""
+    (measured: 9,900 whole, 10,100 cut) and joins parallel hooks in the order they
+    finish, so each part stands alone and says which part it is."""
     import json
     import shutil
     import subprocess
@@ -9207,10 +9208,10 @@ def test_every_session_starts_in_the_official_poteto_mode():
         home = pathlib.Path(tmp)
         cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
 
-        def parts():
+        def parts(path="/usr/local/bin:/usr/bin:/bin"):
             got = []
             for part in ("1", "2", "3"):
-                out = subprocess.run(["bash", str(hook), part], env={"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin"},
+                out = subprocess.run(["/bin/bash", str(hook), part], env={"HOME": str(home), "PATH": path},
                                      capture_output=True, text=True)
                 assert out.returncode == 0, "the hook never blocks a session"
                 if out.stdout.strip():
@@ -9225,20 +9226,49 @@ def test_every_session_starts_in_the_official_poteto_mode():
         assert len(missing) == 1 and "not installed" in missing[0], \
             "with no plugin installed, say so once (part 1), so the session tells John instead of working without it"
 
-        big = "".join(f"rule line {n}\n" for n in range(1000))
-        skill = cache / "0.15.51" / "skills" / "poteto-mode"
-        skill.mkdir(parents=True)
-        (skill / "SKILL.md").write_text(big + "LAST PLAYBOOK LINE\n", encoding="utf-8")
+        def install(version, text):
+            skill = cache / version / "skills" / "poteto-mode"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text(text, encoding="utf-8")
+            return skill
+
+        official = "".join(f"rule line {n}\n" for n in range(600)) + "x" * 12000 + "\nLAST PLAYBOOK LINE\n"
+        skill = install("0.15.51", official)
+        install("0.9.2", "old playbook\n")
         (cache / "0.16.0").mkdir()
         (cache / "manifest.json").write_text("{}", encoding="utf-8")
         got = parts()
-        whole = "".join(got)
-        assert len(got) == 2 and "part 1 of 2" in got[0] and "part 2 of 2" in got[1], "label each part, n of total"
-        assert all(line in whole for line in big.splitlines()) and "LAST PLAYBOOK LINE" in got[-1], \
-            "every line of the official SKILL.md reaches the session, in order, across the parts"
-        assert str(skill) in got[0] and "0.15.51" in got[0], \
-            "use the newest version that has skills/poteto-mode/SKILL.md, skip folders without it and stray files, and name its folder"
+        total = len(got)
+        assert total == 3, "a long skill and a line longer than one part both split under the limit"
+        for n, text in enumerate(got, 1):
+            assert f"part {n} of {total}" in text and "any order" in text and f"Base directory for this skill: {skill}" in text \
+                and "0.15.51" in text, \
+                "every part stands alone (parts arrive in the order they finish): its number, the version, the folder, and how to read them"
+        assert "".join(text.split("\n\n", 1)[1] for text in got) == official, \
+            "the parts, read in part order without their headers, are the official SKILL.md exactly: every line once, in order"
+
         shutil.rmtree(cache)
+        install("0.15.51", "".join(f"long rule {n:05d}\n" for n in range(3000)))
+        got = parts()
+        assert len(got) == 3 and "read the rest" in got[2].lower() and "from line" in got[2], \
+            "past 3 parts, part 3 says where in the official file to keep reading"
+
+        shutil.rmtree(cache)
+        install("latest", "the only install\n")
+        assert "the only install" in "".join(parts()), "a folder not named like a version still loads when it is the only install"
+
+        windows = home / "winbin"
+        windows.mkdir()
+        (windows / "python3").write_text("#!/bin/sh\necho 'Python was not found; run without arguments to install from the Microsoft Store' >&2\nexit 9009\n",
+                                         encoding="utf-8")
+        (windows / "python3").chmod(0o755)
+        (windows / "python").symlink_to(shutil.which("python3"))
+        assert "the only install" in "".join(parts(path=f"{windows}:/usr/bin:/bin")), \
+            "on Windows python3 is often the Microsoft Store stub that only fails: fall back to python"
+
+        no_python = parts(path=str(home / "empty"))
+        assert len(no_python) == 1 and "python3" in no_python[0], \
+            "without python3, still tell the session poteto-mode did not load instead of going quiet"
 
 def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
     """Each commit gets one real coin: the script's own when no git gate is
