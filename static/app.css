@@ -597,7 +597,7 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
        hidden when the real hero arrives), not by a clock: a fixed 2.1 s fade
        hid a finished hero on fast links and left a blank page on slow ones.
        The 30 s animation is only a safety net if the hero never comes. */
-    transition: opacity .55s ease .3s, visibility 0s linear .85s;
+    transition: opacity .3s ease-out, visibility 0s linear .3s;
     animation: boot-off .55s ease 30s forwards;
     /* index.html paints this veil outside Streamlit's markdown container, so it
        carries the type that container gives the hero (theme serif, 16px/1.6;

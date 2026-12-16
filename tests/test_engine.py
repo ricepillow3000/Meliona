@@ -5856,7 +5856,7 @@ def test_the_veil_hands_off_to_the_hero_fast():
     assert float(rule[0]) + float(rule[1] or 0) <= 0.35, \
         f"the veil takes {rule} to hand off to the hero"
     main = (root / "main.py").read_text(encoding="utf-8")
-    block = main.split("#hero .hero-crest", 1)[1].split("</style>", 1)[0]
+    block = main.split(".hero-crest { animation", 1)[1].split("</style>", 1)[0]
     delays = [float(a or b) for a, b in re.findall(
         r"animation-delay:\s*([\d.]+)s|\)\s+([\d.]+)s backwards", block)]
     assert min(delays) <= 0.35, f"the hero's first arrival waits {min(delays)}s"

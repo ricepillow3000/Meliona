@@ -50,6 +50,11 @@ from pathlib import Path
 from starlette.middleware import Middleware
 from streamlit.starlette import App
 
+import src.grit  # noqa: F401
+import src.ingestion  # noqa: F401
+import src.risk  # noqa: F401
+import src.topology  # noqa: F401
+
 HEADERS = {
     "strict-transport-security": "max-age=31536000",
     "x-frame-options": "SAMEORIGIN",
