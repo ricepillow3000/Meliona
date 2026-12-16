@@ -9134,6 +9134,28 @@ def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
         "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
 
 
+def test_the_first_screen_names_who_built_it_in_plain_serif():
+    """ME-46: a recruiter gives the page 60 seconds and the hero never said who
+    built it. One plain serif line beside the buttons names the builder and
+    links to the About block; the boot skeleton holds the same line."""
+    import re
+    import hero
+    root = pathlib.Path(__file__).resolve().parent.parent
+    css = (root / "static" / "app.css").read_text(encoding="utf-8")
+    real, skel = hero.hero_html(), hero.hero_html(skeleton=True)
+    for page in (real, skel):
+        assert hero.PERSON_NAME in page and hero.PERSON_ROLE in page.replace("&amp;", "&"), \
+            "the hero does not say who built it"
+    assert re.search(r'<a href="#about" class="hero-by">', real), real
+    assert 'class="hero-by"' in skel and "sk-ink" in skel[skel.index('class="hero-by"'):][:200]
+    rule = re.search(r"\.hero-by \{([^}]*)\}", css)
+    assert rule and "text-transform" not in rule.group(1) and "letter-spacing" not in rule.group(1), \
+        "the builder line is plain serif, not the capitals label voice"
+    reveal = (root / "static" / "reveal.js").read_text(encoding="utf-8")
+    assert "#about" in re.search(r"var DEST = '([^']*)'", reveal).group(1), \
+        "the About block must not fade as the builder line's glide lands on it"
+
+
 if __name__ == "__main__":
     import sys
 
