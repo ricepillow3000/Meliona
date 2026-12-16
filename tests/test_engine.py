@@ -9156,6 +9156,29 @@ def test_the_first_screen_names_who_built_it_in_plain_serif():
         "the About block must not fade as the builder line's glide lands on it"
 
 
+def test_the_engine_is_introduced_once_in_few_words():
+    """ME-46: between the showcase and the engine's controls the page said
+    "the engine" four ways (a heading, a "to the engine" button, a second
+    heading and a three-step list). A recruiter has about a minute, so it is
+    said once, with a button nobody needs cut, and in a word budget."""
+    import re
+    at, restore = _offline_app()
+    try:
+        at.run()
+        intro = [c.value for c in at.markdown
+                 if re.search(r'class="(gungnir-head|gungnir-go|engine-heading|orient)"', c.value)]
+    finally:
+        restore()
+    text = " ".join(intro)
+    assert "gungnir-head" in text and 'id="engine"' in text, "the intro blocks are not found"
+    assert "To the engine" not in text and 'class="gungnir-go"' not in text, \
+        "the bridge button duplicates the engine heading right below it"
+    plain = re.sub(r"<[^>]+>", " ", text)
+    words = len(re.findall(r"[A-Za-z0-9&;'-]+", plain))
+    assert words <= 100, f"{words} words between the showcase and the engine controls; the budget is 100"
+    assert "Above is the evidence" not in text, "the section heading restates what the page just showed"
+
+
 if __name__ == "__main__":
     import sys
 
