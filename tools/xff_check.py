@@ -1,12 +1,14 @@
 """
-Does the live site tell visitors apart? serve.py counts each visitor by the
-last X-Forwarded-For hop. If Railway's edge put its own address there, every
-visitor would share one address and the 31st person at once would be refused.
+Does the live site tell visitors apart, and hold one visitor to one address?
+serve.py counts each visitor by the address Railway's edge reports. If that
+were the edge's own, every visitor would share one and the 31st person at once
+would be refused; if it changed per connection, one visitor would never be.
 
 Two GitHub runners on two addresses run at the same time (each waits until
 its partner's job is running, since GitHub may queue one behind the other):
   hold   opens new sessions until this address's 60-a-minute quota is used up,
-         and keeps it used up;
+         and keeps it used up, each with a fresh fake X-Real-IP: the limit only
+         holds if Railway's edge replaces it with the real address;
   knock  opens one session every few seconds.
   judge  reads both logs: if knock was turned away while hold's quota was used
          up, every visitor is one address (FAIL). It never passes in silence:
@@ -27,6 +29,7 @@ proxy in front; behind Railway's edge it changes nothing.
 import http.client
 import json
 import os
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -40,11 +43,15 @@ NEW_SESSIONS_PER_MINUTE = 60
 REFUSED = 403
 
 
-def knock_once(site: str, hop: str | None) -> dict:
+def knock_once(site: str, hop: str | None, spoof: bool = False) -> dict:
     """one session handshake, closed at once. refused = the server said no
-    before the handshake finished; any other failure is an error, not a refusal."""
+    before the handshake finished; any other failure is an error, not a refusal.
+    spoof sends a fresh fake X-Real-IP from a documentation range, never a real
+    person's address."""
     url = site.rstrip("/").replace("https://", "wss://").replace("http://", "ws://") + "/_stcore/stream"
-    headers = {"X-Forwarded-For": hop} if hop else None
+    headers = {"X-Forwarded-For": hop} if hop else {}
+    if spoof:
+        headers["X-Real-IP"] = f"203.0.113.{secrets.randbelow(256)}"
     event = {"t": time.time(), "ok": True}
     try:
         with connect(url, origin=site.rstrip("/"), subprotocols=["streamlit"],
@@ -57,10 +64,10 @@ def knock_once(site: str, hop: str | None) -> dict:
     return event
 
 
-def run(site: str, seconds: float, every: float, hop: str | None) -> list[dict]:
+def run(site: str, seconds: float, every: float, hop: str | None, spoof: bool = False) -> list[dict]:
     events, end = [], time.time() + seconds
     while time.time() < end:
-        events.append(knock_once(site, hop))
+        events.append(knock_once(site, hop, spoof))
         time.sleep(every)
     return events
 
@@ -147,7 +154,7 @@ def main(argv: list[str]) -> int:
         if why:
             print(f"SKIP  visitors are told apart by address: {why}")
             return 1
-    events = run(site, SECONDS, 0.2 if mode == "hold" else 3.0, hop)
+    events = run(site, SECONDS, 0.2 if mode == "hold" else 3.0, hop, spoof=mode == "hold" and not hop)
     ip = hop or public_ip()
     with open(out, "w", encoding="utf-8") as fh:
         json.dump({"ip": ip, "events": events}, fh)

@@ -7080,6 +7080,98 @@ def test_the_xff_check_fails_when_every_visitor_shares_one_address():
     assert status != "PASS" or "got in 30 of 60" in why, why
 
 
+def test_one_visitor_is_one_address_behind_railways_rotating_proxy_hops():
+    """The XFF check on the live site (2026-12-16): one runner opened 324 sessions
+    in 150s and was never refused. Railway's edge writes X-Forwarded-For as the
+    client plus one of its own proxy hops, and that last hop changes from
+    connection to connection, so one visitor looked like many. The edge sets
+    X-Real-IP to the client itself, replacing any copy the client sent."""
+    import serve
+
+    def seen(proxy_hop, real="3.41.210.121", spoof=b"6.6.6.6"):
+        return serve.client_address({"headers": [
+            (b"x-forwarded-for", spoof + b", " + real.encode() + b", " + proxy_hop),
+            (b"x-real-ip", real.encode())]})
+
+    hops = (b"100.64.0.7", b"10.4.2.9", b"34.82.11.5")
+    assert {seen(h) for h in hops} == {"3.41.210.121"}, [seen(h) for h in hops]
+    assert seen(b"100.64.0.7", real="13.86.110.179") == "13.86.110.179", "another visitor is another address"
+    assert seen(b"10.0.0.1", real="2001:db8:1:2:aaaa::1") == "2001:db8:1:2::/64"
+    assert serve.client_address({"headers": [(b"x-real-ip", b"9.9.9.9"), (b"x-real-ip", b"8.8.8.8")]}) == "8.8.8.8"
+    import logging
+    said = []
+    handler = logging.Handler()
+    handler.emit = lambda record: said.append(record.getMessage())
+    serve.log.addHandler(handler)
+    try:
+        for _ in range(3):
+            assert serve.client_address({"headers": [(b"x-real-ip", b"not-an-ip"),
+                                                     (b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2"
+    finally:
+        serve.log.removeHandler(handler)
+    assert len(said) == 1, f"once a minute, not once a request: {said}"
+    assert any("X-Real-IP" in m for m in said) and not any("not-an-ip" in m for m in said), \
+        f"a bad X-Real-IP falls back out loud, without logging what the client sent: {said}"
+    assert serve.client_address({"headers": [(b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2", \
+        "no X-Real-IP (local, Docker): the last X-Forwarded-For hop as before"
+
+
+def test_the_live_hold_runner_fakes_its_x_real_ip_so_a_pass_proves_the_edge_replaces_it():
+    """serve.py trusts X-Real-IP because Railway's edge is said to set it and
+    replace a client's copy (forum threads, not docs). If it did not, a client
+    could dodge the limit with a fresh fake each time, or aim a victim's address
+    to lock them out. On the live site the hold runner sends a random fake from
+    a documentation range every time, so the limit holding proves the edge
+    replaced it. A normal visitor (knock) and local runs send none."""
+    import ipaddress
+
+    from tools import xff_check as xc
+
+    sent = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_connect(url, **kw):
+        sent.append(kw.get("additional_headers") or {})
+        return Conn()
+
+    real_connect, real_run, real_ip = xc.connect, xc.run, xc.public_ip
+    try:
+        xc.connect = fake_connect
+        for _ in range(20):
+            xc.knock_once("https://x", None, spoof=True)
+        fakes = {h["X-Real-IP"] for h in sent}
+        assert len(fakes) > 5, fakes
+        assert all(ipaddress.ip_address(f) in ipaddress.ip_network("203.0.113.0/24") for f in fakes), fakes
+        sent.clear()
+        xc.knock_once("https://x", None)
+        xc.knock_once("http://x", "1.1.1.1")
+        assert sent == [{}, {"X-Forwarded-For": "1.1.1.1"}], sent
+
+        asked = []
+        xc.run = lambda site, seconds, every, hop, spoof=False: asked.append((hop, spoof)) or []
+        xc.public_ip = lambda: "0"
+        import os
+        import tempfile
+        out = os.path.join(tempfile.mkdtemp(), "o.json")
+        saved = os.environ.pop("GITHUB_RUN_ID", None)
+        try:
+            for argv in (["hold", "https://x", out], ["knock", "https://x", out],
+                         ["hold", "http://x", out, "--as-hop", "1.1.1.1"]):
+                xc.main(argv)
+        finally:
+            if saved is not None:
+                os.environ["GITHUB_RUN_ID"] = saved
+        assert asked == [(None, True), (None, False), ("1.1.1.1", False)], asked
+    finally:
+        xc.connect, xc.run, xc.public_ip = real_connect, real_run, real_ip
+
+
 def test_the_xff_runners_wait_for_each_other_before_knocking():
     """The first live run (2026-12-16) queued the runners one after the other:
     knock was done before hold began, so nothing overlapped and nothing was

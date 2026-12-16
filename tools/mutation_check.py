@@ -89,6 +89,7 @@ BUGS = [
     ("M58", ".github/workflows/agent-automerge.yml", 'if int(os.environ["SHA"][-1], 16) < 8:', 'if int(os.environ["SHA"][-1], 16) < 16:', "every merge is co-authored, no coin flip"),
     ("M59", ".github/workflows/agent-automerge.yml", "claude\\.ai/code|claude\\.com/claude-code|^claude-session:", "^claude-session:", "a Claude Code link lands on main"),
     ("M60", "src/ingestion.py", "        if sum(c for _, c in _NEW_SPENT) + booked > NEW_REQUESTS_PER_DAY:", "        if False:", "ever-new made-up names spend the day's Yahoo budget"),
+    ("M61", "serve.py", "            addr = real[-1]", "            addr = addr", "one visitor counts as many behind Railway's changing proxy hops"),
 ]
 # only caches stay out: tests read .claude/skills and audit/ (left out, they
 # errored in every copy and were credited with every catch, 2026-11-19)
