@@ -1013,17 +1013,21 @@ function drawIntel() {
       rhombus(g, x, y, 10);
       g.strokeStyle = 'rgba(201,162,39,0.55)'; g.lineWidth = 1; g.stroke();
     }
-    let ly = y - (inPair ? 14 : 9);
-    for (const p of placedLabels) {
-      if (Math.abs(p[0] - x) < 36 && Math.abs(p[1] - ly) < 11) {
-        ly = y + 17;
-        break;
-      }
-    }
-    placedLabels.push([x, ly]);
+    const tw = g.measureText(a.t).width, up = inPair ? 14 : 9;
+    const spots = [[x, y - up, 'center'], [x, y + 17, 'center'],
+      [x + up, y + 3, 'left'], [x - up, y + 3, 'right']];
+    const spot = spots.find(([sx, sy, al]) => {
+      const l = al === 'center' ? sx - tw / 2 : al === 'left' ? sx : sx - tw;
+      const box = [l - 2, sy - 10, l + tw + 2, sy + 3];
+      if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - PAD.b - 2) return false;
+      if (placedLabels.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) return false;
+      placedLabels.push(box);
+      return true;
+    });
+    if (!spot) continue;
     g.fillStyle = hov ? '#EDE9E3' : 'rgba(237,233,227,0.7)';
-    g.textAlign = 'center';
-    g.fillText(a.t, x, ly);
+    g.textAlign = spot[2];
+    g.fillText(a.t, spot[0], spot[1]);
   }
 
   /* portfolio marker - one hairline ring + center dot (a double ring read as
