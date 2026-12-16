@@ -904,9 +904,10 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
 .hero-ctas .cta-btn { margin-top: 0; }
 .hero-ctas .cta-link { margin-top: 0; }
 .hero-by { margin-top: 16px; max-width: 600px; font-size: 1rem; line-height: 1.5; color: #5D574D !important;
-    text-decoration: none !important; text-wrap: pretty; }
-a.hero-by { border-bottom: 1px solid rgba(154,123,79,.5); transition: color .22s ease, border-color .22s ease; }
-a.hero-by:hover { color: #2E2A25 !important; border-bottom-color: #2E2A25; }
+    text-decoration: none !important; text-wrap: balance; }
+a.hero-by { text-decoration: underline !important; text-decoration-color: rgba(154,123,79,.5);
+    text-decoration-thickness: 1px; text-underline-offset: 4px; transition: color .22s ease, text-decoration-color .22s ease; }
+a.hero-by:hover { color: #2E2A25 !important; text-decoration-color: #2E2A25; }
 /* About the builder: a full-bleed stone block between 3px gold caps, the
    portrait on the left under its own gold cap, the words on the right. */
 .about-band { background: #2E2A25; position: relative;
