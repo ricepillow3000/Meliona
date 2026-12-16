@@ -9089,6 +9089,10 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
     import tempfile
 
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         repo = tmp / "work" / "Meliona"
@@ -9113,9 +9117,9 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n"
             "pathlib.Path(sys.argv[1], h, 'commit-msg').write_text('exec python3 gate.py')\n", encoding="utf-8")
 
-        def start():
-            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
-            return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
+        def start(path=os.environ["PATH"]):
+            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo), "PATH": path}
+            return subprocess.run([bash, ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
         out = start()
@@ -9140,21 +9144,437 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin", elsewhere], check=True)
             start()
             assert not gate.exists(), f"an installer in a folder that is not my vault on github.com ({elsewhere}) must never run"
+        subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
+                        "https://github.com/ricepillow3000/second-brain-vault.git"], check=True)
+        start(_windows_pythons(tmp / "winbin", broken=("python3",), working=("python",)))
+        assert gate.exists(), "on Windows python3 is often the Microsoft Store stub that only fails: install the gate with python"
+        gate.unlink()
+        (gate.parent / "commit-msg").unlink()
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
 
 
-def test_the_builder_checks_the_gate_and_the_merge_coin_rules_agree():
-    """CodeRabbit on #117: the builder trusted a gate that might not be there,
-    and CLAUDE.md gave a hand-made squash two different coins."""
+def _windows_pythons(folder, broken, working):
+    """A PATH like a Windows laptop's: each name in broken is the Microsoft Store
+    stub that only fails, each name in working runs this Python."""
+    import os
+    import sys
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in broken:
+        (folder / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8", newline="\n")
+        (folder / name).chmod(0o755)
+    for name in working:
+        (folder / name).write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8", newline="\n")
+        (folder / name).chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def test_the_hook_tests_run_on_a_windows_laptop_too():
+    """John runs local sessions on Windows, where python -m tools.check must pass too,
+    or the Stop hook blocks every turn. A script written with os.linesep gets a CRLF
+    shebang Git Bash refuses, and a bare "bash" is missing in PowerShell."""
+    import ast
+    tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "write_text" and node.args:
+            first = node.args[0]
+            head = first.value if isinstance(first, ast.Constant) else \
+                first.values[0].value if isinstance(first, ast.JoinedStr) and isinstance(first.values[0], ast.Constant) else ""
+            if isinstance(head, str) and head.startswith("#!"):
+                assert any(k.arg == "newline" and isinstance(k.value, ast.Constant) and k.value.value == "\n" for k in node.keywords), \
+                    f"line {node.lineno}: write a script with newline=\"\\n\", or Windows writes a CRLF shebang Git Bash cannot run"
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "run" and node.args and isinstance(node.args[0], ast.List) \
+                and node.args[0].elts and isinstance(node.args[0].elts[0], ast.Constant) and node.args[0].elts[0].value in ("bash", "/bin/bash"):
+            raise AssertionError(f'line {node.lineno}: run bash as shutil.which("bash") and skip the test when it is None, '
+                                 "so a Windows run without Git Bash on PATH skips instead of failing")
+
+
+def test_the_merge_coin_rules_agree():
+    """CodeRabbit on #117: CLAUDE.md gave a hand-made squash two different coins."""
     root = pathlib.Path(__file__).resolve().parent.parent
-    builder = (root / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
-    assert "git rev-parse --git-path hooks" in builder and "stop and tell John" in builder, \
-        "builder.md: before the first commit, check gate.py is in the hooks folder, or stop and tell John"
     claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
     assert "a merge made by hand flips it the same way" not in claude, "say which coin a hand-made squash uses"
     assert "a squash made by hand uses that same head-ID rule, not the hook" in claude, \
         "CLAUDE.md: ordinary commits get the hook's coin, squash merges (by hand too) the head-ID rule"
+
+
+def test_pstack_runs_the_work_not_the_old_pod():
+    """John, 2026-12-16: pstack is the workflow, not my agents; keep only the coin
+    flip and the 3 checks. Nothing here may send an agent to the old pod."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left = [n for n in ("builder", "researcher", "verifier", "reviewer") if (root / ".claude" / "agents" / f"{n}.md").exists()]
+    assert not left, f"delete the old pod agents {left}: pstack's own agents do that work"
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    prompt = (root / ".claude" / "hooks" / "every-prompt.sh").read_text(encoding="utf-8")
+    for name, text in (("CLAUDE.md", claude), (".claude/hooks/every-prompt.sh", prompt)):
+        for old in ("Pod-Workflow", "Pod Workflow", "Orchestrator of one pod", "researcher, builder", "verify-first"):
+            assert old.lower() not in text.lower(), f"{name} still sends agents to the old pod ({old}): point it at pstack"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack, \
+        "CLAUDE.md: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
+    assert "official /pstack:poteto-mode" in prompt and "loads by itself" in prompt and "pstack:poteto-agent" in prompt, \
+        "the every-prompt hook says the official poteto-mode loads by itself each session, and Claude uses pstack's agents"
+    assert "skills/pstack" not in prompt, \
+        "the every-prompt hook points each prompt at the official /pstack:poteto-mode only, never the backup copy"
+    for kept in ("coinflip-commit.sh", "git gate", "stop-check.sh", "report-check.py"):
+        assert kept in claude, f"CLAUDE.md must keep the coin flip and the 3 checks ({kept})"
+
+def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
+    """Lauren Tan's pstack comes only from cursor/plugins, Claude never adds its
+    own co-author line, and the session-start and every-prompt hooks stay."""
+    import json
+    root = pathlib.Path(__file__).resolve().parent.parent
+    settings = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings.get("extraKnownMarketplaces") == {
+        "cursor-plugins": {"source": {"source": "github", "repo": "cursor/plugins"}, "autoUpdate": True}}, \
+        ".claude/settings.json: register only the official cursor/plugins marketplace, never a pstack fork"
+    assert settings.get("enabledPlugins") == {"pstack@cursor-plugins": True}, \
+        ".claude/settings.json: enable pstack@cursor-plugins"
+    assert settings.get("includeCoAuthoredBy") is False, \
+        ".claude/settings.json: includeCoAuthoredBy false, so only the coin adds a co-author line"
+    hooks = settings.get("hooks", {})
+    commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
+    assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 1",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 2",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 3"], \
+        "keep the session-start hook, install the official plugin where it is missing, then load its poteto-mode"
+    assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
+    assert commands.get("Stop") == [
+        "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
+        'grep -qs report-check.py "$HOME/.claude/settings.json" || for p in python3 python py; do "$p" -c "" 2>/dev/null && exec "$p" "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"; done'], \
+        "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test, on a laptop too (~ not /root, and python when python3 is the Windows Store stub)"
+
+
+def test_only_the_official_pstack_plugin_and_no_copy_of_it():
+    """John, 2026-12-16: official only. Every session installs Lauren Tan's plugin from
+    github.com/cursor/plugins; the repo keeps no partial or hand-made copy of it."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    assert not (root / ".claude" / "skills" / "pstack").exists(), \
+        "delete .claude/skills/pstack/: a partial copy is not the official plugin, pstack-install.sh installs the real one"
+    texts = {p: (root / p).read_text(encoding="utf-8") for p in (
+        "CLAUDE.md", ".claude/hooks/every-prompt.sh", ".claude/hooks/pstack-install.sh", ".claude/skills/THIRD_PARTY.md")}
+    for name, text in texts.items():
+        assert "skills/pstack" not in text and "`pstack/`" not in text, f"{name} still points at the deleted pstack copy"
+
+
+def test_every_session_starts_in_the_official_poteto_mode():
+    """John, 2026-12-16: poteto-mode on in every session without typing it. The hook
+    hands the official plugin's own SKILL.md to the session whole, never a copy.
+    Claude Code cuts one hook's context to a 2 KB preview past 10,000 characters
+    (measured: 9,900 whole, 10,100 cut) and joins parallel hooks in the order they
+    finish, so each part stands alone and says which part it is."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    assert "*.sh text eol=lf" in (root / ".gitattributes").read_text(encoding="utf-8"), \
+        ".gitattributes: keep *.sh text eol=lf, or a Windows checkout turns every hook into CRLF syntax errors"
+    hook = root / ".claude" / "hooks" / "poteto-mode-on.sh"
+    assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        home = pathlib.Path(tmp)
+        cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
+
+        def parts(path=os.environ["PATH"], home_dir=home):
+            got = []
+            for part in ("1", "2", "3"):
+                out = subprocess.run([bash, str(hook), part], env={**os.environ, "HOME": str(home_dir), "USERPROFILE": str(home), "PATH": path},
+                                     capture_output=True, text=True)
+                assert out.returncode == 0, "the hook never blocks a session"
+                if out.stdout.strip():
+                    data = json.loads(out.stdout)["hookSpecificOutput"]
+                    assert data["hookEventName"] == "SessionStart", "answer as SessionStart JSON"
+                    assert len(data["additionalContext"]) < 10000, \
+                        "keep each part under 10,000 characters: past that Claude Code shows only a 2 KB preview"
+                    got.append(data["additionalContext"])
+            return got
+
+        missing = parts()
+        assert len(missing) == 1 and "not installed" in missing[0], \
+            "with no plugin installed, say so once (part 1), so the session tells John instead of working without it"
+
+        def install(version, text):
+            skill = cache / version / "skills" / "poteto-mode"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text(text, encoding="utf-8")
+            return skill
+
+        official = "".join(f"rule line {n}\n" for n in range(600)) + "x" * 12000 + "\nLAST PLAYBOOK LINE\n"
+        skill = install("0.15.51", official)
+        install("0.9.2", "old playbook\n")
+        install("latest", "not a version\n")
+        (cache / "0.16.0").mkdir()
+        (cache / "manifest.json").write_text("{}", encoding="utf-8")
+        got = parts()
+        total = len(got)
+        assert total == 3, "a long skill and a line longer than one part both split under the limit"
+        for n, text in enumerate(got, 1):
+            assert f"part {n} of {total}" in text and "any order" in text and f"Base directory for this skill: {skill}" in text \
+                and "0.15.51" in text, \
+                "every part stands alone (parts arrive in the order they finish): its number, the version, the folder, and how to read them"
+        assert "".join(text.split("\n\n", 1)[1] for text in got) == official, \
+            "the parts, read in part order without their headers, are the official SKILL.md exactly: every line once, in order"
+
+        shutil.rmtree(cache)
+        install("0.15.51", "".join(f"long rule {n:05d}\n" for n in range(3000)))
+        got = parts()
+        assert len(got) == 3 and "read the rest" in got[2].lower() and "from line" in got[2], \
+            "past 3 parts, part 3 says where in the official file to keep reading"
+
+        shutil.rmtree(cache)
+        install("latest", "the only install\n")
+        assert "the only install" in "".join(parts()), "a folder not named like a version still loads when it is the only install"
+
+        assert "the only install" in "".join(parts(home_dir=home / "not-the-plugin-home")), \
+            "on Git Bash HOME can differ from the Windows user folder Claude Code installs into: look in USERPROFILE too"
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win1", broken=("python3",), working=("python",)))), \
+            "on Windows python3 is often the Microsoft Store stub that only fails: fall back to python"
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win2", broken=("python3", "python"), working=("py",)))), \
+            "with only the py launcher working, use py"
+
+        (cache / "latest" / "skills" / "poteto-mode" / "SKILL.md").write_text("", encoding="utf-8")
+        empty = parts()
+        assert len(empty) == 1 and "empty" in empty[0], "an empty SKILL.md (an update half done) says so once instead of going quiet"
+
+        no_python = parts(path=str(home / "empty"))
+        assert len(no_python) == 1 and "python3" in no_python[0], \
+            "without python3, still tell the session poteto-mode did not load instead of going quiet"
+
+def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
+    """Each commit gets one real coin: the script's own when no git gate is
+    installed, the gate's when it is (the gate strips any line the script adds)."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    script = root / ".claude" / "hooks" / "coinflip-commit.sh"
+    assert script.is_file() and os.access(script, os.X_OK), ".claude/hooks/coinflip-commit.sh must exist and be executable"
+    trailer = "Co-Authored-By: Claude <noreply@anthropic.com>"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        for key, value in (("user.name", "Test Owner"), ("user.email", "owner@users.noreply.github.com"),
+                           ("commit.gpgsign", "false"), ("core.hooksPath", str(repo / ".git" / "hooks"))):
+            subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, env=env)
+
+        def commit(*args):
+            return subprocess.run([bash, str(script), "--allow-empty", *args], cwd=repo, env=env,
+                                  capture_output=True, text=True)
+
+        def last():
+            return subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%an <%ae>%n%B"],
+                                  capture_output=True, text=True, env=env).stdout
+
+        coins = []
+        for n in range(40):
+            assert commit("-m", f"I made commit {n}").returncode == 0, "a plain commit through the script must work"
+            body = last()
+            assert body.startswith("Test Owner <owner@users.noreply.github.com>"), "commit as the configured git user"
+            coins.append(trailer in body)
+            assert body.count("Co-Authored-By") == int(coins[-1]), "tails adds exactly one co-author line, heads none"
+        assert any(coins) and not all(coins), "40 flips must show both sides: the coin is random"
+        assert any(a == b for a, b in zip(coins, coins[1:])), "the coin never takes turns: it is random, not alternating"
+
+        before = last()
+        refused = commit("-m", f"I sneaked one in\n\n{trailer}")
+        assert refused.returncode != 0 and last() == before, "refuse a message that already carries a co-author line"
+        for skip in ("--no-verify", "--no-veri", "--no-v", "-n", "-nm", "-an"):
+            out = commit(skip, "I skipped the gate")
+            assert out.returncode != 0 and last() == before and "no-verify" in out.stderr, \
+                f"refuse {skip}: skipping the hooks skips the gate and its coin"
+
+        for fine in (["-mnits"], ["-amnesia"], ["-mno"], ["-m", "-n flag removed"], ["-m", "-nice cleanup"]):
+            assert commit(*fine).returncode == 0, f"{fine} is a normal commit: the n is message text, not -n"
+        (repo / "-n.txt").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "--", "-n.txt"], check=True, env=env)
+        assert commit("-m", "I added a file", "--", "-n.txt").returncode == 0, "a file name after -- is never a flag"
+
+        tracked = repo / "f.txt"
+        for n in range(16):
+            tracked.write_text(f"{n}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, env=env)
+            out = subprocess.run([bash, str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
+                                 capture_output=True, text=True)
+            assert out.returncode == 0, f"a commit naming files after -- must work on heads and tails: {out.stderr.strip()}"
+            assert last().count("Co-Authored-By") == int("tails" in out.stderr), "with files after --, tails still lands the co-author line"
+
+        hooks = repo / ".git" / "hooks"
+        (hooks / "gate.py").write_text("", encoding="utf-8")
+        (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8", newline="\n")
+        (hooks / "commit-msg").chmod(0o644)
+        out = commit("-m", "I have a gate that git will not run")
+        assert out.returncode == 0, "a commit with a non-executable gate hook still goes through"
+        if os.name != "nt":
+            assert "left to the git gate" not in out.stderr, \
+                "git skips a commit-msg hook that is not executable: then the script must flip the coin itself (Git for Windows reads the #! line instead)"
+        (hooks / "commit-msg").chmod(0o755)
+        for n in range(12):
+            out = commit("-m", f"I left the coin to the gate {n}")
+            assert out.returncode == 0 and "gate" in (out.stdout + out.stderr).lower(), "say the gate flips the coin"
+            assert "Co-Authored-By" not in last(), "with the gate installed the script adds nothing: one coin, the gate's"
+        shutil.rmtree(hooks)
+
+
+def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
+    """The Stop hook runs python -m tools.check when the branch has changes,
+    exits 2 with the failing lines when it fails, and lets a second stop through."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    hook = root / ".claude" / "hooks" / "stop-check.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/stop-check.sh must exist and be executable"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, mark = pathlib.Path(tmp) / "repo", pathlib.Path(tmp) / "ran"
+        (repo / "tools").mkdir(parents=True)
+        (repo / "tools" / "__init__.py").write_text("", encoding="utf-8")
+        (repo / "tools" / "check.py").write_text(
+            "import os, pathlib, sys\n"
+            "pathlib.Path(os.environ['STOP_MARK']).write_text('x')\n"
+            "bad = pathlib.Path('broken').exists()\n"
+            "print('FAIL  tests' if bad else 'PASS  tests')\n"
+            "sys.exit(1 if bad else 0)\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com",
+                        "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base"], check=True, env=env)
+
+        def stop(active=False, path=env["PATH"]):
+            mark.unlink(missing_ok=True)
+            run = subprocess.run([bash, str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
+                                 env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark), "PATH": path},
+                                 capture_output=True, text=True)
+            return run.returncode, run.stderr, mark.exists()
+
+        assert stop() == (0, "", False), "nothing changed on the branch: let the turn end without running the checks"
+        (repo / "note.txt").write_text("change\n", encoding="utf-8")
+        code, _, ran = stop()
+        assert (code, ran) == (0, True), "a change with passing checks ends the turn"
+        (repo / "broken").write_text("", encoding="utf-8")
+        code, err, ran = stop()
+        assert code == 2 and ran and "FAIL  tests" in err, "a failing check exits 2 and shows the failing lines"
+        assert stop(active=True) == (0, "", False), "a stop already continued by this hook goes through: no endless loop"
+        (repo / "broken").unlink()
+        code, err, ran = stop(path=_windows_pythons(pathlib.Path(tmp) / "winbin", broken=("python",), working=("python3",)))
+        assert (code, ran) == (0, True), \
+            f"a python that is only the Windows Store stub is not a failed check: run tools.check with a python that works ({err.strip()})"
+
+
+def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
+    """The two new sections are added, and every older rule heading is still there."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    for heading in ("## Second brain (read first)", "## Four rules for every change", "## Design work starts here",
+                    "## What this is", "## Commands", "## Architecture", "## Security posture", "## Launch operations",
+                    "## Non-negotiable project constraints", "## Workflow conventions", "## Commits (John, 2026-11-28"):
+        assert heading in claude, f"CLAUDE.md lost the section {heading}"
+    pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
+    assert "/pstack:poteto-mode" in pstack and "/pstack:unslop" in pstack \
+        and "python -m tools.check" in pstack, \
+        "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode first, tools.check and unslop before done)"
+    assert "claude plugin install pstack@cursor-plugins" in pstack and "report-check.py" in pstack, \
+        "CLAUDE.md: say the official plugin comes first (and how to install it) and that Stop also runs the writing check"
+    assert "pstack-install.sh" in pstack and "own copy of pstack" in pstack, \
+        "CLAUDE.md: name pstack-install.sh and say each session runs its own copy of pstack and its agents"
+    coin = claude.partition("## 50/50 Commit Coin-Flip Rule")[2].partition("\n## ")[0]
+    assert ".claude/hooks/coinflip-commit.sh" in coin, "CLAUDE.md: add ## 50/50 Commit Coin-Flip Rule naming the script"
+    assert "--no-verify" in coin, "CLAUDE.md: say the coin-flip script refuses --no-verify"
+
+
+def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
+    """The vault's report-check.py rides in Meliona too, so every session here
+    gets it: over 250 words, or over 80 with no table or diagram, goes back once."""
+    import json
+    import subprocess
+    import sys
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hook = root / ".claude" / "hooks" / "report-check.py"
+    assert hook.is_file(), "copy the vault's .claude/hooks/report-check.py into .claude/hooks/"
+
+    def verdict(reply, active=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = pathlib.Path(tmp) / "t.jsonl"
+            rows = [{"type": "user", "message": {"role": "user", "content": "go"}},
+                    {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": reply}]}}]
+            log.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(hook)], capture_output=True, text=True,
+                                 input=json.dumps({"transcript_path": str(log), "stop_hook_active": active}))
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)["reason"] if run.stdout.strip() else ""
+
+    words = " ".join(["word"] * 300)
+    assert "Shorten" in verdict(words), "a 300-word report goes back to be shortened"
+    assert "visual" in verdict(" ".join(["word"] * 100)), "100 words with no picture goes back for one"
+    assert verdict(" ".join(["word"] * 100) + "\n\n| a | b |\n|---|---|\n| 1 | 2 |") == "", "a short report with a table ends the turn"
+    assert verdict(words, active=True) == "", "a stop this hook already sent back goes through: no endless loop"
+
+
+def test_every_session_installs_the_official_pstack():
+    """Cloud skips project plugins, so pstack-install.sh adds Lauren Tan's official
+    plugin from github.com/cursor/plugins wherever it is missing, and does nothing
+    where it is already there."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
+    hook = root / ".claude" / "hooks" / "pstack-install.sh"
+    assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/pstack-install.sh must exist and be executable"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        calls, listed = tmp / "calls", tmp / "listed"
+        fake = tmp / "claude"
+        fake.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\npwd >> "{tmp}/where"\n'
+                        f'[ "$1 $2" = "plugin list" ] && [ -f "{listed}" ] && echo "  > pstack@cursor-plugins"\nexit 0\n',
+                        encoding="utf-8", newline="\n")
+        fake.chmod(0o755)
+        env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"}
+
+        def run():
+            calls.unlink(missing_ok=True)
+            out = subprocess.run([bash, str(hook)], env=env, capture_output=True, text=True, cwd=root)
+            assert out.returncode == 0, "the install hook never blocks a session start"
+            return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+        timer = tmp / "timeout"
+        timer.write_text(f'#!/bin/sh\necho "timeout $1" >> "{calls}"\nshift\nexec "$@"\n', encoding="utf-8", newline="\n")
+        timer.chmod(0o755)
+        assert run() == ["timeout 60", "plugin list", "timeout 60", "plugin marketplace add cursor/plugins",
+                         "timeout 60", "plugin install pstack@cursor-plugins --scope user"], \
+            "with pstack missing, add only the official cursor/plugins marketplace and install pstack@cursor-plugins, each under timeout 60 so a stalled download never holds up the session start"
+        listed.write_text("", encoding="utf-8")
+        assert run() == ["timeout 60", "plugin list"], "with the official pstack already installed, change nothing"
+        where = set((tmp / "where").read_text(encoding="utf-8").split())
+        assert str(root) not in where, \
+            "run claude plugin commands from $HOME: run inside the repo they can rewrite its .claude/settings.json pin"
 
 
 if __name__ == "__main__":

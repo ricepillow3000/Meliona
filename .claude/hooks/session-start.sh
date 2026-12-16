@@ -10,7 +10,14 @@ for vault in . ../second-brain-vault ../../Vault "$HOME/Claude/Vault" "$HOME/sec
 done
 hooks="$(git rev-parse --git-path hooks 2>/dev/null)"
 armed() { [ -f "$hooks/gate.py" ] && grep -qs gate.py "$hooks/commit-msg"; }
-armed || [ -z "$gate" ] || python3 "$gate" . >/dev/null 2>&1
+py=""
+for candidate in python3 python py; do
+  if command -v "$candidate" >/dev/null && "$candidate" -c "" >/dev/null 2>&1; then
+    py="$candidate"
+    break
+  fi
+done
+armed || [ -z "$gate" ] || [ -z "$py" ] || "$py" "$gate" . >/dev/null 2>&1
 if [ -n "$hooks" ] && [ -f .claude/hooks/coin-flip.py ] && [ ! -f "$hooks/gate.py" ] && [ ! -f "$hooks/commit-msg" ]; then
   mkdir -p "$hooks" && cp .claude/hooks/coin-flip.py "$hooks/coin-flip.py" && cp .claude/hooks/commit-msg.sh "$hooks/commit-msg" && chmod +x "$hooks/commit-msg"
 fi
