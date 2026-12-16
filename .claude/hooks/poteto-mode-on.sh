@@ -12,15 +12,15 @@ if [ -z "$py" ]; then
   fi
   exit 0
 fi
-"$py" - "${HOME:-/root}/.claude/plugins/cache/cursor-plugins/pstack" "${1:-1}" <<'PY'
+"$py" - "${1:-1}" "${HOME:-}" "${USERPROFILE:-}" <<'PY'
 import json
 import pathlib
 import re
 import sys
 
-base, part = pathlib.Path(sys.argv[1]), int(sys.argv[2])
-if not base.is_dir():
-    base = pathlib.Path.home() / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
+part = int(sys.argv[1])
+homes = [pathlib.Path(h) / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack" for h in sys.argv[2:] if h]
+base = next((h for h in homes if h.is_dir()), homes[0] if homes else pathlib.Path("/nonexistent"))
 parts, size = 3, 8400
 
 

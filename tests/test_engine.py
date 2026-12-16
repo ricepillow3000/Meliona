@@ -9066,6 +9066,10 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
     import tempfile
 
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         repo = tmp / "work" / "Meliona"
@@ -9092,7 +9096,7 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
 
         def start(path=os.environ["PATH"]):
             env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo), "PATH": path}
-            return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
+            return subprocess.run([bash, ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
         out = start()
@@ -9134,12 +9138,34 @@ def _windows_pythons(folder, broken, working):
     import sys
     folder.mkdir(parents=True, exist_ok=True)
     for name in broken:
-        (folder / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8")
+        (folder / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
     for name in working:
-        (folder / name).write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8")
+        (folder / name).write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
     return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def test_the_hook_tests_run_on_a_windows_laptop_too():
+    """John runs local sessions on Windows, where python -m tools.check must pass too,
+    or the Stop hook blocks every turn. A script written with os.linesep gets a CRLF
+    shebang Git Bash refuses, and a bare "bash" is missing in PowerShell."""
+    import ast
+    tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "write_text" and node.args:
+            first = node.args[0]
+            head = first.value if isinstance(first, ast.Constant) else \
+                first.values[0].value if isinstance(first, ast.JoinedStr) and isinstance(first.values[0], ast.Constant) else ""
+            if isinstance(head, str) and head.startswith("#!"):
+                assert any(k.arg == "newline" and isinstance(k.value, ast.Constant) and k.value.value == "\n" for k in node.keywords), \
+                    f"line {node.lineno}: write a script with newline=\"\\n\", or Windows writes a CRLF shebang Git Bash cannot run"
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "run" and node.args and isinstance(node.args[0], ast.List) \
+                and node.args[0].elts and isinstance(node.args[0].elts[0], ast.Constant) and node.args[0].elts[0].value in ("bash", "/bin/bash"):
+            raise AssertionError(f'line {node.lineno}: run bash as shutil.which("bash") and skip the test when it is None, '
+                                 "so a Windows run without Git Bash on PATH skips instead of failing")
 
 
 def test_the_merge_coin_rules_agree():
@@ -9196,7 +9222,7 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
         "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh",
-        'grep -qs report-check.py "$HOME/.claude/settings.json" || for p in python3 python; do "$p" -c "" 2>/dev/null && exec "$p" "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"; done'], \
+        'grep -qs report-check.py "$HOME/.claude/settings.json" || for p in python3 python py; do "$p" -c "" 2>/dev/null && exec "$p" "$CLAUDE_PROJECT_DIR/.claude/hooks/report-check.py"; done'], \
         "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test, on a laptop too (~ not /root, and python when python3 is the Windows Store stub)"
 
 
@@ -9229,14 +9255,17 @@ def test_every_session_starts_in_the_official_poteto_mode():
     hook = root / ".claude" / "hooks" / "poteto-mode-on.sh"
     assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
     bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         home = pathlib.Path(tmp)
         cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
 
-        def parts(path=os.environ["PATH"]):
+        def parts(path=os.environ["PATH"], home_dir=home):
             got = []
             for part in ("1", "2", "3"):
-                out = subprocess.run([bash, str(hook), part], env={**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PATH": path},
+                out = subprocess.run([bash, str(hook), part], env={**os.environ, "HOME": str(home_dir), "USERPROFILE": str(home), "PATH": path},
                                      capture_output=True, text=True)
                 assert out.returncode == 0, "the hook never blocks a session"
                 if out.stdout.strip():
@@ -9283,6 +9312,8 @@ def test_every_session_starts_in_the_official_poteto_mode():
         install("latest", "the only install\n")
         assert "the only install" in "".join(parts()), "a folder not named like a version still loads when it is the only install"
 
+        assert "the only install" in "".join(parts(home_dir=home / "not-the-plugin-home")), \
+            "on Git Bash HOME can differ from the Windows user folder Claude Code installs into: look in USERPROFILE too"
         assert "the only install" in "".join(parts(path=_windows_pythons(home / "win1", broken=("python3",), working=("python",)))), \
             "on Windows python3 is often the Microsoft Store stub that only fails: fall back to python"
         assert "the only install" in "".join(parts(path=_windows_pythons(home / "win2", broken=("python3", "python"), working=("py",)))), \
@@ -9304,6 +9335,10 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     script = root / ".claude" / "hooks" / "coinflip-commit.sh"
     assert script.is_file() and os.access(script, os.X_OK), ".claude/hooks/coinflip-commit.sh must exist and be executable"
     trailer = "Co-Authored-By: Claude <noreply@anthropic.com>"
@@ -9316,7 +9351,7 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
             subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, env=env)
 
         def commit(*args):
-            return subprocess.run(["bash", str(script), "--allow-empty", *args], cwd=repo, env=env,
+            return subprocess.run([bash, str(script), "--allow-empty", *args], cwd=repo, env=env,
                                   capture_output=True, text=True)
 
         def last():
@@ -9351,14 +9386,14 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
         for n in range(16):
             tracked.write_text(f"{n}\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, env=env)
-            out = subprocess.run(["bash", str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
+            out = subprocess.run([bash, str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
                                  capture_output=True, text=True)
             assert out.returncode == 0, f"a commit naming files after -- must work on heads and tails: {out.stderr.strip()}"
             assert last().count("Co-Authored-By") == int("tails" in out.stderr), "with files after --, tails still lands the co-author line"
 
         hooks = repo / ".git" / "hooks"
         (hooks / "gate.py").write_text("", encoding="utf-8")
-        (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8")
+        (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8", newline="\n")
         (hooks / "commit-msg").chmod(0o644)
         out = commit("-m", "I have a gate that git will not run")
         assert out.returncode == 0 and "left to the git gate" not in out.stderr, \
@@ -9376,9 +9411,14 @@ def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
     exits 2 with the failing lines when it fails, and lets a second stop through."""
     import json
     import os
+    import shutil
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     hook = root / ".claude" / "hooks" / "stop-check.sh"
     assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/stop-check.sh must exist and be executable"
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -9399,7 +9439,7 @@ def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
 
         def stop(active=False, path=env["PATH"]):
             mark.unlink(missing_ok=True)
-            run = subprocess.run(["bash", str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
+            run = subprocess.run([bash, str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
                                  env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark), "PATH": path},
                                  capture_output=True, text=True)
             return run.returncode, run.stderr, mark.exists()
@@ -9473,9 +9513,14 @@ def test_every_session_installs_the_official_pstack():
     plugin from github.com/cursor/plugins wherever it is missing, and does nothing
     where it is already there."""
     import os
+    import shutil
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
+    bash = shutil.which("bash")
+    if bash is None:
+        print("[skip] no bash on PATH: open Git Bash, or add Git's bin folder to PATH, to run the hook tests")
+        return
     hook = root / ".claude" / "hooks" / "pstack-install.sh"
     assert hook.is_file() and os.access(hook, os.X_OK), ".claude/hooks/pstack-install.sh must exist and be executable"
     with tempfile.TemporaryDirectory() as tmp:
@@ -9484,18 +9529,18 @@ def test_every_session_installs_the_official_pstack():
         fake = tmp / "claude"
         fake.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\npwd >> "{tmp}/where"\n'
                         f'[ "$1 $2" = "plugin list" ] && [ -f "{listed}" ] && echo "  > pstack@cursor-plugins"\nexit 0\n',
-                        encoding="utf-8")
+                        encoding="utf-8", newline="\n")
         fake.chmod(0o755)
         env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"}
 
         def run():
             calls.unlink(missing_ok=True)
-            out = subprocess.run(["bash", str(hook)], env=env, capture_output=True, text=True, cwd=root)
+            out = subprocess.run([bash, str(hook)], env=env, capture_output=True, text=True, cwd=root)
             assert out.returncode == 0, "the install hook never blocks a session start"
             return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
 
         timer = tmp / "timeout"
-        timer.write_text(f'#!/bin/sh\necho "timeout $1" >> "{calls}"\nshift\nexec "$@"\n', encoding="utf-8")
+        timer.write_text(f'#!/bin/sh\necho "timeout $1" >> "{calls}"\nshift\nexec "$@"\n', encoding="utf-8", newline="\n")
         timer.chmod(0o755)
         assert run() == ["timeout 60", "plugin list", "timeout 60", "plugin marketplace add cursor/plugins",
                          "timeout 60", "plugin install pstack@cursor-plugins --scope user"], \
