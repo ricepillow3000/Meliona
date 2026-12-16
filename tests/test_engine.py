@@ -9168,7 +9168,9 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
     commands = {event: [h["command"] for group in groups for h in group["hooks"]] for event, groups in hooks.items()}
     assert commands.get("SessionStart") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh",
                                             "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
-                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh"], \
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 1",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 2",
+                                            "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh 3"], \
         "keep the session-start hook, install the official plugin where it is missing, then load its poteto-mode"
     assert commands.get("UserPromptSubmit") == ["$CLAUDE_PROJECT_DIR/.claude/hooks/every-prompt.sh"], "keep the every-prompt hook"
     assert commands.get("Stop") == [
@@ -9191,7 +9193,11 @@ def test_only_the_official_pstack_plugin_and_no_copy_of_it():
 
 def test_every_session_starts_in_the_official_poteto_mode():
     """John, 2026-12-16: poteto-mode on in every session without typing it. The hook
-    reads the official plugin's own SKILL.md, newest version, never a copy."""
+    hands the official plugin's own SKILL.md to the session whole, never a copy.
+    Claude Code cuts one hook's context to a 2 KB preview past 10,000 characters
+    (measured: 9,900 whole, 10,100 cut), so it goes over in parts."""
+    import json
+    import shutil
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -9199,20 +9205,40 @@ def test_every_session_starts_in_the_official_poteto_mode():
     assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
     with tempfile.TemporaryDirectory() as tmp:
         home = pathlib.Path(tmp)
-        run = lambda: subprocess.run(["bash", str(hook)], env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
-                                     capture_output=True, text=True)
-        out = run()
-        assert out.returncode == 0 and out.stdout == "", "with no official plugin installed, load nothing and never block the session"
         cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
-        for version, text in (("0.9.2", "old playbook"), ("0.15.51", "new playbook")):
-            skill = cache / version / "skills" / "poteto-mode"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(f"---\nname: poteto-mode\n---\n{text}\n", encoding="utf-8")
-        out = run().stdout
-        newest = cache / "0.15.51" / "skills" / "poteto-mode"
-        assert "new playbook" in out and "old playbook" not in out, "load the newest installed official version"
-        assert str(newest) in out, "name the skill's folder, so its playbooks/ and worker.md paths resolve"
 
+        def parts():
+            got = []
+            for part in ("1", "2", "3"):
+                out = subprocess.run(["bash", str(hook), part], env={"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin"},
+                                     capture_output=True, text=True)
+                assert out.returncode == 0, "the hook never blocks a session"
+                if out.stdout.strip():
+                    data = json.loads(out.stdout)["hookSpecificOutput"]
+                    assert data["hookEventName"] == "SessionStart", "answer as SessionStart JSON"
+                    assert len(data["additionalContext"]) < 10000, \
+                        "keep each part under 10,000 characters: past that Claude Code shows only a 2 KB preview"
+                    got.append(data["additionalContext"])
+            return got
+
+        missing = parts()
+        assert len(missing) == 1 and "not installed" in missing[0], \
+            "with no plugin installed, say so once (part 1), so the session tells John instead of working without it"
+
+        big = "".join(f"rule line {n}\n" for n in range(1000))
+        skill = cache / "0.15.51" / "skills" / "poteto-mode"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(big + "LAST PLAYBOOK LINE\n", encoding="utf-8")
+        (cache / "0.16.0").mkdir()
+        (cache / "manifest.json").write_text("{}", encoding="utf-8")
+        got = parts()
+        whole = "".join(got)
+        assert len(got) == 2 and "part 1 of 2" in got[0] and "part 2 of 2" in got[1], "label each part, n of total"
+        assert all(line in whole for line in big.splitlines()) and "LAST PLAYBOOK LINE" in got[-1], \
+            "every line of the official SKILL.md reaches the session, in order, across the parts"
+        assert str(skill) in got[0] and "0.15.51" in got[0], \
+            "use the newest version that has skills/poteto-mode/SKILL.md, skip folders without it and stray files, and name its folder"
+        shutil.rmtree(cache)
 
 def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
     """Each commit gets one real coin: the script's own when no git gate is
