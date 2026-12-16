@@ -8506,6 +8506,10 @@ def test_the_page_carries_none_of_the_generated_site_tells():
     assert "Before you ask" not in copy and 'aria-level="2">Contact</div>' not in main
     # no identical feature cards: the footer's sections are one index, not three boxes
     assert "repeat(3, 1fr)" not in css[css.index(".meliona-footer .f-rail"):][:200]
+    row = re.search(r"\.pillar-row \{([^}]*)\}", css).group(1)
+    card = re.search(r"\.pillar-card \{([^}]*)\}", css).group(1)
+    assert "repeat(3" not in row and "border-left" not in card and "border-bottom" in card, \
+        "the Grit pillars are three look-alike columns again; they read down as one ruled index"
     # an answer never opens by restating its question
     stop = {"what", "does", "do", "is", "the", "a", "an", "of", "this", "my", "me", "from", "where", "come", "site"}
     for q, a in hero.FAQS:
