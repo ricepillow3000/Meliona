@@ -7766,11 +7766,10 @@ def test_risk_by_name_is_a_dumbbell_of_the_engines_own_shares():
     assert 'barmode="group"' not in block, "Risk by name is still grouped bars"
 
 
-def test_the_slices_button_comes_after_its_sketch_and_its_plaque():
-    """2026-11-19, first-visitor review: on a phone the two columns stack, and
-    "To the engine" sat between the sketch and the plaque, so the equation
-    read as an afterthought below the button. The button now follows both
-    columns, so every width reads sketch, equation, then the way on."""
+def test_the_slice_reads_its_sketch_then_its_plaque_with_no_bridge_button():
+    """2026-11-19, first-visitor review: on a phone the two columns stack and a
+    button between them made the equation read as an afterthought. ME-46 cut
+    the button: the engine heading right below is the way on."""
     at, restore = _offline_app()
     try:
         md = [m.value for m in at.markdown]
@@ -7778,10 +7777,8 @@ def test_the_slices_button_comes_after_its_sketch_and_its_plaque():
         restore()
     sketch = next(i for i, v in enumerate(md) if '<svg viewBox="0 0 360 200"' in v)
     plaque = next(i for i, v in enumerate(md) if 'class="gungnir-plaque"' in v)
-    go_on = [i for i, v in enumerate(md) if 'href="#engine" class="cta-btn"' in v]
-    assert len(go_on) == 1, "one way on from the Slice"
-    assert sketch < plaque < go_on[0], (sketch, plaque, go_on)
-    assert 'class="cta-btn"' not in md[sketch], "the button rides inside the sketch's column"
+    assert sketch < plaque, (sketch, plaque)
+    assert not any('href="#engine" class="cta-btn"' in v for v in md), "the bridge button is back"
 
 
 def test_the_first_visitor_review_of_2026_11_19_holds():

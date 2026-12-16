@@ -131,7 +131,7 @@ Details, the porting rules and what was turned down are in the `ui-sources` skil
   - It reads as one screen: the controls and the button onward are both in view.
   - The dense paragraph under the sketch is cut.
   - The plaque names the sketch's own blocks (two equal-area blocks in a 3:1 pair). — `test_gungnir_plaque_matches_its_sketch_and_its_math`.
-  - The way on ("To the engine") follows both columns, so a phone reads sketch, equation, then the button; the side picker starts on the heading's left edge. — 2026-11-19 — `test_the_slices_button_comes_after_its_sketch_and_its_plaque`.
+  - The Slice has no bridge button (ME-46, 2026-12-16): the engine heading right below it is the way on, so the page says "the engine" once. It reads sketch, then equation, and the side picker starts on the heading's left edge. Between the showcase and the engine controls the page spends at most 100 words. — `test_the_slice_reads_its_sketch_then_its_plaque_with_no_bridge_button`, `test_the_engine_is_introduced_once_in_few_words`.
 - **The Book:**
   - Its paragraph, then one ruled row per name. Each row stands under a hairline whose 3px key, over the role column, carries the role: bronze for a flyer, charcoal for an anchor, a light hairline tone for the rest. The role is set in the label voice.
   - The cards with no role and two finer settings fold into one drawer.
