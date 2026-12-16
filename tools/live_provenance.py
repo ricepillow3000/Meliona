@@ -67,6 +67,8 @@ def raw_chart(symbol: str, span: str = "3mo") -> pd.Series:
     close = pd.Series(quote if quote else np.nan, index=days, dtype=float)
     adj = res["indicators"].get("adjclose", [{}])[0].get("adjclose")
     raw = pd.Series(adj, index=days, dtype=float) if adj else close.copy()
+    stamps = pd.to_datetime(np.array(res["timestamp"]), unit="s", utc=True).tz_convert(tz)
+    tail = [f"{t:%Y-%m-%d %H:%M} close {c} adj {r}" for t, c, r in zip(stamps[-3:], close.iloc[-3:], raw.iloc[-3:])]
     traded = np.flatnonzero(close.notna().to_numpy())
     if len(traded):
         raw, close = raw.iloc[:traded[-1] + 1], close.iloc[:traded[-1] + 1]
@@ -77,7 +79,9 @@ def raw_chart(symbol: str, span: str = "3mo") -> pd.Series:
         raw.iloc[-1] = close.iloc[-1]
     raw = raw.dropna()
     # Futures and FX can carry two bars on one calendar date (session roll).
-    return raw[~raw.index.duplicated(keep="last")]
+    raw = raw[~raw.index.duplicated(keep="last")]
+    raw.attrs["tail"] = tail
+    return raw
 
 
 STOOQ = {"AAPL": "aapl.us", "MSFT": "msft.us", "SPY": "spy.us", "IVV": "ivv.us",
@@ -185,7 +189,8 @@ def main() -> int:
         on_time = newest <= final and (sym.endswith(ALL_DAY) or newest == done.index[-1])
         check(f"{sym} newest bar is the latest finished close", on_time,
               f"engine {newest.date()} {mine.iloc[-1]:.4f}, Yahoo's newest finished "
-              f"{done.index[-1].date()} {done.iloc[-1]:.4f}, last day that can be final now {final.date()}")
+              f"{done.index[-1].date()} {done.iloc[-1]:.4f}, last day that can be final now {final.date()}"
+              + ("" if on_time else "; Yahoo's last raw bars " + str(raw.attrs.get("tail"))))
         if not sym.endswith(ALL_DAY):
             second_source(sym, newest, float(mine.iloc[-1]))
         if both.empty:
