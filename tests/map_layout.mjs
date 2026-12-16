@@ -85,7 +85,7 @@ for (const spec of widthArg.split(',')) {
     const ticks = { l: plot.l - 20, r: plot.r + 20, t: cv.top + (H - PAD.b + 5) * sy, b: cv.top + (H - PAD.b + 20) * sy };
     if (hit(ticks, P.chips) > 4) found.push('chips cover the beta tick labels');
     const nameOverlaps = (tag) => {
-      const proto = CanvasRenderingContext2D.prototype, real = proto.fillText, tickers = new Set(DEMO.assets.map((a) => a.t));
+      const proto = CanvasRenderingContext2D.prototype, real = proto.fillText, tickers = new Set([...DEMO.assets.flatMap((a) => [a.t, a.f]), 'Portfolio']);
       const boxes = [];
       proto.fillText = function (txt, x, y, ...rest) {
         if (tickers.has(txt)) {
@@ -104,8 +104,12 @@ for (const spec of widthArg.split(',')) {
     nameOverlaps('');
     const real = DEMO.assets.slice();
     const seed = real[0];
-    for (let i = 1; i <= 6; i++) DEMO.assets.push({ ...seed, t: `CL${i}`, b: seed.b + 0.015 * i, v: seed.v + 0.006 * (i % 3) });
+    const base0 = { ...DEMO.base };
+    const kinds = ['Archetype', 'Chimera', 'Anchor Names'];
+    for (let i = 1; i <= 6; i++) DEMO.assets.push({ ...seed, t: `CL${i}`, f: kinds[i % 3], b: seed.b + 0.015 * i, v: seed.v + 0.006 * (i % 3) });
+    DEMO.base.beta = seed.b + 0.02; DEMO.base.vol = seed.v - 0.01;
     nameOverlaps(' (six names in one spot)');
+    Object.assign(DEMO.base, base0);
     DEMO.assets.length = 0;
     DEMO.assets.push(...real);
     drawIntel();
