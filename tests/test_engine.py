@@ -8581,6 +8581,30 @@ def test_the_mutation_harness_refuses_a_copy_that_is_red_before_any_bug():
         mc.first_red, mc.run = real
 
 
+def test_the_mutation_copy_lists_the_same_files_git_does():
+    """The harness copies the repo without .git, and a test that asks
+    git for the file list (added 2026-12-04) errored in that copy. So the
+    harness stopped at its control run every week from 2026-12-07 on and
+    planted no bug. A copy must answer `git ls-files` like the checkout."""
+    import subprocess
+    import tempfile
+
+    import tools.mutation_check as mc
+
+    def listed(where):
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=where, capture_output=True, text=True)
+        assert out.returncode == 0, f"git ls-files failed in {where}: {out.stderr.strip()}"
+        return {n for n in out.stdout.split("\0") if n}
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left_out = ("data/", "logs/")
+    want = {n for n in listed(root) if not n.startswith(left_out) and "__pycache__" not in n}
+    with tempfile.TemporaryDirectory(prefix="mut-test-") as tmp:
+        copy = pathlib.Path(tmp) / "repo"
+        mc.make_copy(copy)
+        assert listed(copy) == want
+
+
 def test_var_reads_the_loss_tail_and_cvar_averages_the_days_at_or_past_it():
     """M16/M18: VaR read at the 95th percentile (the gains) and a CVaR tail
     that skipped the VaR day both stayed green: CVaR >= VaR still held."""

@@ -94,6 +94,11 @@ BUGS = [
 SKIP = shutil.ignore_patterns(".git", "data", "logs", "__pycache__", "node_modules")
 
 
+def make_copy(copy: Path) -> None:
+    """the repo as the tests see it, in a temp folder."""
+    shutil.copytree(ROOT, copy, ignore=SKIP)
+
+
 def first_red(cmd: list[str], cwd: Path) -> str | None:
     """the first failing test's line, or None when everything passes."""
     with subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # nosec B603
@@ -115,7 +120,7 @@ def control() -> str | None:
     with catching every planted bug."""
     with tempfile.TemporaryDirectory(prefix="mut-control-") as tmp:
         copy = Path(tmp) / "repo"
-        shutil.copytree(ROOT, copy, ignore=SKIP)
+        make_copy(copy)
         return tests_red(copy)
 
 
@@ -123,7 +128,7 @@ def run(bug) -> tuple[str, str | None, str]:
     bid, rel, old, new, why = bug
     with tempfile.TemporaryDirectory(prefix=f"mut-{bid}-") as tmp:
         copy = Path(tmp) / "repo"
-        shutil.copytree(ROOT, copy, ignore=SKIP)
+        make_copy(copy)
         f = copy / rel
         text = f.read_text(encoding="utf-8")
         if text.count(old) != 1:
