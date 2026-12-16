@@ -6996,6 +6996,44 @@ def test_the_audits_raw_newest_bar_is_its_close_until_yahoo_adjusts_it():
         lp.guarded_session = real
 
 
+def test_the_audits_second_source_is_fred_and_never_passes_in_silence():
+    """2026-12-16 launch review: every Live audit printed "SKIP ... Stooq
+    unreachable" - Stooq now wants a key - so no close was ever checked against
+    a second vendor while the docs said it was. The S&P 500 close is checked
+    against FRED's SP500 (S&P Dow Jones' official close) on the newest day both
+    have, a mismatch fails, and FRED unreachable is a SKIP said out loud."""
+    import io
+
+    import tools.live_provenance as lp
+
+    csv = "observation_date,SP500\n2026-12-11,6950.10\n2026-12-14,\n2026-12-15,6893.46\n"
+    ours = pd.Series([6950.1, 6984.58, 6893.46, 6900.0],
+                     index=pd.to_datetime(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]))
+    asked, real, start = [], lp.urllib.request.urlopen, len(lp.results)
+
+    def fred(req, timeout=None):
+        asked.append(req.full_url)
+        return io.StringIO(csv)
+
+    said = io.StringIO()
+    try:
+        lp.urllib.request.urlopen = fred
+        with __import__("contextlib").redirect_stdout(said):
+            lp.second_source("^GSPC", ours)
+            lp.second_source("AAPL", ours)
+            lp.second_source("^GSPC", ours * 1.01)
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+            lp.second_source("^GSPC", ours)
+    finally:
+        lp.urllib.request.urlopen = real
+    got = lp.results[start:]
+    del lp.results[start:]
+    assert asked == ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"] * 2, asked
+    assert [ok for _, ok, _ in got] == [True, False], got
+    assert "2026-12-15" in got[0][2] and "FRED" in got[0][2], got[0]
+    assert "SKIP  ^GSPC second source: FRED unreachable" in said.getvalue(), said.getvalue()
+
+
 def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change():
     """Live audit run 86 (2026-10-28): Yahoo stamps a London FX day at its local midnight, 23:00 UTC the
     evening before while Britain is on summer time. raw_chart added the meta's gmtoffset, which is only
