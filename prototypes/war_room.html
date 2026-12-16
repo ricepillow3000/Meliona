@@ -55,7 +55,7 @@ body {
 .stage { position: absolute; inset: 0; }
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #cvBase { z-index: 1; } #cvFog { z-index: 2; } #cvIntel { z-index: 3; }
-#cvTrail { z-index: 4; } #cvAnim { z-index: 5; }
+#cvTrail { z-index: 4; } #cvAnim { z-index: 5; } #cvLabel { z-index: 6; }
 
 /* ---- the panels: flat, square, one hairline ---- */
 .glass {
@@ -398,6 +398,7 @@ select {
   <canvas id="cvIntel" aria-hidden="true"></canvas>
   <canvas id="cvTrail" aria-hidden="true"></canvas>
   <canvas id="cvAnim" aria-hidden="true"></canvas>
+  <canvas id="cvLabel" aria-hidden="true"></canvas>
   <div class="tip" id="tip">
     <div class="coords" id="tipCo"></div>
     <div class="m" id="tipM"></div>
@@ -714,9 +715,9 @@ function computeStats(sim) {
 /* ---------- canvas plumbing ---------- */
 const shell = document.getElementById('shell');
 const stage = document.getElementById('stage');   /* what the canvases are sized against */
-const cvs = ['cvBase', 'cvFog', 'cvIntel', 'cvTrail', 'cvAnim'].map(id => document.getElementById(id));
+const cvs = ['cvBase', 'cvFog', 'cvIntel', 'cvTrail', 'cvAnim', 'cvLabel'].map(id => document.getElementById(id));
 const ctxs = cvs.map(c => c.getContext('2d'));
-const xBase = ctxs[0], xFog = ctxs[1], xIntel = ctxs[2], xTrail = ctxs[3], xAnim = ctxs[4];
+const xBase = ctxs[0], xFog = ctxs[1], xIntel = ctxs[2], xTrail = ctxs[3], xAnim = ctxs[4], xLabel = ctxs[5];
 let W = 0, H = 0, DPR = 1;
 const PAD = { l: 320, r: 400, t: 180, b: 46 };
 const DOMN = DEMO.domain || { b0: -1.0, b1: 2.0, v0: 0.0, v1: 1.0 };
@@ -870,7 +871,9 @@ function fogAlpha(r, cloud) {
   if (r <= r3) return 0.12 + 0.16 * (r - r2) / (r3 - r2);
   return 0.28;
 }
-function drawFog() {
+function drawFog() { paintFog(); drawLabels(); }
+
+function paintFog() {
   const g = xFog;
   g.clearRect(0, 0, W, H);
   if (!S.atmo || !S.cloud) return;
@@ -900,35 +903,14 @@ function drawFog() {
 
   /* center density: one whisper-flat neutral fill inside the 68% ring - no
      glow (a radial gold bloom read as a game energy-core). */
-  const hx0 = toX(cloud.mean[0]), hy0 = toY(cloud.mean[1]);
-  const pA = ringPoint(cloud, cloud.r68, 0), pB = ringPoint(cloud, cloud.r68, Math.PI / 2);
-  const rPix = Math.max(Math.hypot(pA[0] - hx0, pA[1] - hy0),
-                        Math.hypot(pB[0] - hx0, pB[1] - hy0));
   g.fillStyle = 'rgba(237,233,227,0.02)';
   g.beginPath(); tracePath(g, cloud, cloud.r68); g.fill();
 
-  /* mass rings - long caption only when the ring has room for it */
-  const rings = [
-    [cloud.r68, rPix > 80 ? '68% of runs end inside' : '68%'],
-    [cloud.r95, '95%'],
-    [cloud.r997, '99.7%'],
-  ];
-  g.font = '10px Georgia'; g.textAlign = 'left';
-  rings.forEach(function (ring, ri) {
-    g.beginPath(); tracePath(g, cloud, ring[0]);
-    g.strokeStyle = ri === 2 ? 'rgba(237,233,227,0.14)' : 'rgba(237,233,227,0.28)';
+  for (const r of [cloud.r68, cloud.r95, cloud.r997]) {
+    g.beginPath(); tracePath(g, cloud, r);
+    g.strokeStyle = r === cloud.r997 ? 'rgba(237,233,227,0.14)' : 'rgba(237,233,227,0.28)';
     g.lineWidth = 1; g.stroke();
-    let p = null;
-    for (const ang of [-Math.PI / 2.4, Math.PI / 2.4, -Math.PI / 6, Math.PI * 0.8]) {
-      const c = ringPoint(cloud, ring[0], ang);
-      if (c[0] > PAD.l + 8 && c[0] < W - PAD.r - 150 &&
-          c[1] > PAD.t + 12 && c[1] < H - PAD.b - 8) { p = c; break; }
-    }
-    if (p) {
-      g.fillStyle = '#A09788';
-      g.fillText(ring[1], p[0] + 5, p[1] - 3);
-    }
-  });
+  }
   g.restore();
 }
 
@@ -946,10 +928,6 @@ function drawIntel() {
       const y = toY(v);
       g.strokeStyle = 'rgba(217,192,137,0.20)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(W - PAD.r, y); g.stroke();
-      /* labels live on the left, in tail territory - the right edge is
-         where high-beta units actually sit */
-      g.fillStyle = 'rgba(217,192,137,0.75)'; g.textAlign = 'left'; g.font = '10px Georgia';
-      g.fillText('A bad day loses ' + Math.round(varPct * 100) + '% here (1 day in 20)', PAD.l + 8, y - 5);
     }
     g.setLineDash([]);
     /* hazard boundary */
@@ -958,39 +936,6 @@ function drawIntel() {
     g.beginPath();
     g.moveTo(safeX(), hy); g.lineTo(hx, hy); g.lineTo(hx, H - PAD.b);
     g.stroke();
-    /* the label hangs over the safe side, so it flips with the perimeter */
-    /* ember as words: rgba(166,75,51,0.7) measured 2.16:1 on the terrain */
-    g.fillStyle = '#D98463'; g.font = '10px Georgia';
-    g.textAlign = BSGN > 0 ? 'right' : 'left';
-    g.fillText('Danger line', hx - BSGN * 10, hy - 7);
-  }
-
-  g.font = '10px Georgia';
-  const placedLabels = [];
-  const claim = (l, t, r, b) => {
-    const box = [l - 2, t, r + 2, b];
-    if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - PAD.b - 2) return false;
-    if (placedLabels.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) return false;
-    placedLabels.push(box);
-    return true;
-  };
-  const hx0 = toX(DEMO.base.beta), hy0 = toY(DEMO.base.vol);
-  const ptxt = 'Portfolio';
-  const pw2 = g.measureText(ptxt).width / 2 + 6;
-  placedLabels.push([hx0 - pw2, hy0 + 21, hx0 + pw2, hy0 + 34]);
-
-  /* faction names ride above the fog: cluster identity is intel */
-  const factions = {};
-  for (const a of DEMO.assets) (factions[a.f] = factions[a.f] || []).push([toX(a.b), toY(a.v)]);
-  for (const f in factions) {
-    const pts = factions[f];
-    let cx = 0;
-    for (const p of pts) cx += p[0];
-    cx /= pts.length;
-    const ly = Math.min.apply(null, pts.map(p => p[1])) - 14, fw = g.measureText(f).width / 2;
-    if (!claim(cx - fw, ly - 10, cx + fw, ly + 3)) continue;
-    g.fillStyle = '#B49563'; g.textAlign = 'center';
-    g.fillText(f, cx, ly);
   }
 
   /* bon voyage links (lesson 9: endpoints = center + (r+gap) * unit vector) */
@@ -1012,7 +957,6 @@ function drawIntel() {
     });
   }
 
-  /* asset units - labels dodge each other in dense clusters */
   for (const a of DEMO.assets) {
     const x = toX(a.b), y = toY(a.v);
     const hov = S.hoverAsset === a.t;
@@ -1025,31 +969,99 @@ function drawIntel() {
       rhombus(g, x, y, 10);
       g.strokeStyle = 'rgba(201,162,39,0.55)'; g.lineWidth = 1; g.stroke();
     }
-    const tw = g.measureText(a.t).width, up = inPair ? 14 : 9;
-    const spots = [[x, y - up, 'center'], [x, y + 17, 'center'],
-      [x + up, y + 3, 'left'], [x - up, y + 3, 'right']];
-    const spot = spots.find(([sx, sy, al]) => {
-      const l = al === 'center' ? sx - tw / 2 : al === 'left' ? sx : sx - tw;
-      return claim(l, sy - 10, l + tw, sy + 3);
-    });
-    if (!spot) continue;
-    g.fillStyle = hov ? '#EDE9E3' : 'rgba(237,233,227,0.7)';
-    g.textAlign = spot[2];
-    g.fillText(a.t, spot[0], spot[1]);
   }
 
   /* portfolio marker - one hairline ring + center dot (a double ring read as
      an FPS target-lock reticle). Static: the position is a fact. */
+  const hx0 = toX(DEMO.base.beta), hy0 = toY(DEMO.base.vol);
   g.strokeStyle = 'rgba(217,192,137,0.6)'; g.lineWidth = 1;
   g.beginPath(); g.arc(hx0, hy0, 9, 0, Math.PI * 2); g.stroke();
   g.fillStyle = '#EDE9E3';
   g.beginPath(); g.arc(hx0, hy0, 2.5, 0, Math.PI * 2); g.fill();
-  g.font = '10px Georgia'; g.textAlign = 'center';
-  /* backing plate: the label must survive the dense cluster it sits in */
+  drawLabels();
+}
+
+function drawLabels() {
+  const g = xLabel;
+  g.clearRect(0, 0, W, H);
+  g.font = '10px Georgia'; g.lineJoin = 'round';
+  const placed = [];
+  const claim = (l, t, r, b) => {
+    const box = [l - 2, t, r + 2, b];
+    if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - PAD.b - 2) return false;
+    if (placed.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) return false;
+    placed.push(box);
+    return true;
+  };
+  const put = (txt, x, y, al, fill) => {
+    g.textAlign = al; g.lineWidth = 3; g.strokeStyle = 'rgba(21,18,13,0.85)';
+    g.strokeText(txt, x, y);
+    g.fillStyle = fill;
+    g.fillText(txt, x, y);
+  };
+  const place = (txt, spots, fill) => {
+    const tw = g.measureText(txt).width;
+    const spot = spots.find(([sx, sy, al]) => {
+      const l = al === 'center' ? sx - tw / 2 : al === 'left' ? sx : sx - tw;
+      return claim(l, sy - 10, l + tw, sy + 3);
+    });
+    if (spot) put(txt, spot[0], spot[1], spot[2], fill);
+  };
+
+  const hx0 = toX(DEMO.base.beta), hy0 = toY(DEMO.base.vol);
+  const ptxt = 'Portfolio';
+  const pw2 = g.measureText(ptxt).width / 2 + 6;
+  placed.push([hx0 - pw2, hy0 + 21, hx0 + pw2, hy0 + 34]);
   g.fillStyle = 'rgba(21,18,13,0.78)';
   g.fillRect(hx0 - pw2, hy0 + 21, pw2 * 2, 13);
-  g.fillStyle = 'rgba(237,233,227,0.9)';
-  g.fillText(ptxt, hx0, hy0 + 30);
+  put(ptxt, hx0, hy0 + 30, 'center', 'rgba(237,233,227,0.9)');
+
+  const factions = {};
+  for (const a of DEMO.assets) (factions[a.f] = factions[a.f] || []).push([toX(a.b), toY(a.v)]);
+  for (const f in factions) {
+    const pts = factions[f];
+    let cx = 0;
+    for (const p of pts) cx += p[0];
+    cx /= pts.length;
+    place(f, [[cx, Math.min.apply(null, pts.map(p => p[1])) - 14, 'center']], '#B49563');
+  }
+
+  for (const a of DEMO.assets) {
+    const x = toX(a.b), y = toY(a.v);
+    const selP = DEMO.pairs[S.selPair];
+    const up = selP && (selP.fl === a.t || selP.an === a.t) ? 14 : 9;
+    place(a.t, [[x, y - up, 'center'], [x, y + 17, 'center'], [x + up, y + 3, 'left'], [x - up, y + 3, 'right']],
+      S.hoverAsset === a.t ? '#EDE9E3' : 'rgba(237,233,227,0.7)');
+  }
+
+  if (S.atmo && S.cloud) {
+    const cloud = S.cloud;
+    const cx = toX(cloud.mean[0]), cy = toY(cloud.mean[1]);
+    const pA = ringPoint(cloud, cloud.r68, 0), pB = ringPoint(cloud, cloud.r68, Math.PI / 2);
+    const rPix = Math.max(Math.hypot(pA[0] - cx, pA[1] - cy), Math.hypot(pB[0] - cx, pB[1] - cy));
+    const rings = [[cloud.r68, rPix > 80 ? '68% of runs end inside' : '68%'], [cloud.r95, '95%'], [cloud.r997, '99.7%']];
+    const angles = [-Math.PI / 2.4, Math.PI / 2.4, -Math.PI / 6, Math.PI * 0.8];
+    for (let k = 0; k < 16; k++) angles.push(-Math.PI + k * Math.PI / 8);
+    for (const [r, txt] of rings) {
+      const spots = angles.map(ang => ringPoint(cloud, r, ang))
+        .filter(c => c[0] > PAD.l + 8 && c[0] < W - PAD.r - 150 && c[1] > PAD.t + 12 && c[1] < H - PAD.b - 8)
+        .map(c => [c[0] + 5, c[1] - 3, 'left']);
+      place(txt, spots, '#A09788');
+    }
+  }
+
+  if (S.marks) {
+    for (const varPct of ISO_LEVELS) {
+      const v = varPct * Math.sqrt(252) / 1.645;
+      if (v > DOMN.v1) continue;
+      const y = toY(v), spots = [];
+      for (let x = PAD.l + 8; x < W - PAD.r - 8; x += 24) spots.push([x, y - 5, 'left']);
+      place('A bad day loses ' + Math.round(varPct * 100) + '% here (1 day in 20)', spots, 'rgba(217,192,137,0.75)');
+    }
+    const hx = toX(DEMO.hazard.betaMax), hy = toY(DEMO.hazard.volMax), spots = [];
+    for (let k = 0; k < 8; k++) spots.push([hx - BSGN * (10 + 40 * k), hy - 7, BSGN > 0 ? 'right' : 'left']);
+    place('Danger line', spots, '#D98463');
+  }
 }
 
 /* a square stood on its corner: the asset mark, symmetric on both axes */

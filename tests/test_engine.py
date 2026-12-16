@@ -3048,6 +3048,10 @@ def test_text_colours_meet_wcag_aa():
             for colour in _re.findall(r"'(#[0-9A-Fa-f]{6}|rgba\([\d.,\s]+\))'", expr):
                 words.setdefault(colour.replace(" ", ""), "canvas label")
                 canvas += 1
+    for call in _re.findall(r"\b(?:place|put)\((.*?)\);", html, _re.S):
+        for colour in _re.findall(r"'(#[0-9A-Fa-f]{6}|rgba\([\d.,\s]+\))'", call):
+            words.setdefault(colour.replace(" ", ""), "canvas label")
+            canvas += 1
     assert canvas >= 8, "the canvas label scan found too few labels - regex drift?"
 
     for colour, where in words.items():
