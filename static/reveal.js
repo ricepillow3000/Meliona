@@ -58,7 +58,7 @@
   // not fade as it lands (deep_scan: "destination never fades").
   // The thank-you receipt too: it confirms with its own pulse (app.css MOTION).
   var SKIP = '#hero, #boot-skel, .st-key-risk-map, .st-key-glide';
-  var DEST = '#grit-showcase, #conviction, #crisis-record, #the-slice, #engine, #analysis, #the-book, #contact';
+  var DEST = '#grit-showcase, #conviction, #crisis-record, #the-slice, #engine, #analysis, #the-book, #contact, #about';
   // What the reader opens - a drawer's body, a tab's panel - is simply there
   // when it opens: an arrival inside it is motion the reader did not ask for,
   // and it is where iPhones froze blocks mid-turn (John's screenshots,

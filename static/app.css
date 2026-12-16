@@ -909,6 +909,10 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
     margin-top: 14px; max-width: 100%; }
 .hero-ctas .cta-btn { margin-top: 0; }
 .hero-ctas .cta-link { margin-top: 0; }
+.hero-by { margin-top: 16px; max-width: 600px; font-size: 1rem; line-height: 1.5; color: #5D574D !important;
+    text-decoration: none !important; text-wrap: pretty; }
+a.hero-by { border-bottom: 1px solid rgba(154,123,79,.5); transition: color .22s ease, border-color .22s ease; }
+a.hero-by:hover { color: #2E2A25 !important; border-bottom-color: #2E2A25; }
 /* About the builder: a full-bleed stone block between 3px gold caps, the
    portrait on the left under its own gold cap, the words on the right. */
 .about-band { background: #2E2A25; position: relative;
@@ -1290,7 +1294,7 @@ body:has([data-testid="stStatusWidgetRunningIcon"])::after { content: "Updating\
    the charcoal bands (4.65:1). A focus ring needs 3:1 (WCAG 2.2 1.4.11). */
 :root { --ring: #6A5030; }
 .showcase-row, .meliona-footer, .about-band { --ring: #C6A26B; }
-a.cta-btn:focus-visible, a.cta-link:focus-visible, .meliona-footer a.f-box:focus-visible,
+a.cta-btn:focus-visible, a.cta-link:focus-visible, a.hero-by:focus-visible, .meliona-footer a.f-box:focus-visible,
 a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:focus-visible {
     outline: 2px solid var(--ring) !important; outline-offset: 3px !important;
     box-shadow: none !important; border-radius: 0 !important; }
@@ -1532,6 +1536,7 @@ a.pmark:focus-visible, .meliona-footer a.f-mark:focus-visible, .stLinkButton>a:f
   [data-testid="stRadioOption"], [data-testid="stCheckbox"] label {
       min-height: 44px; align-items: center; }
   .cta-link { padding: 12px 0 10px; }
+  a.hero-by { display: inline-block; padding: 12px 0 10px; }
   /* the hit area grows, the line spacing does not (the margin hands it back) */
   .meliona-footer .f-bar a { display: inline-block; line-height: 18px; padding: 13px 4px; margin: -13px 0; }
   /* ...except in the row of links, which wraps on a phone: at the text's own

@@ -276,6 +276,7 @@ await step('glide', async () => {
     ['a.cta-btn[href="#engine"]', 'To the engine'],
     ['a[href="#analysis"]', 'Skip to the analysis'],
     ['#hero a[href="#contact"]', 'Contact John'],
+    ['#hero a[href="#about"]', 'Built by'],
     ['.meliona-footer a[href="#grit-showcase"]', 'Footer: The Grit Zone'],
     ['.meliona-footer a[href="#crisis-record"]', 'Footer: Crisis Conviction'],
     ['.meliona-footer a[href="#engine"]', 'Footer: The engine'],
