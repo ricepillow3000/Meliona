@@ -84,6 +84,31 @@ for (const spec of widthArg.split(',')) {
     for (const k of ['side', 'hud', 'inspector', 'chips']) if (hit(plot, P[k]) > 4) found.push(`${k} lies on the plot`);
     const ticks = { l: plot.l - 20, r: plot.r + 20, t: cv.top + (H - PAD.b + 5) * sy, b: cv.top + (H - PAD.b + 20) * sy };
     if (hit(ticks, P.chips) > 4) found.push('chips cover the beta tick labels');
+    const nameOverlaps = (tag) => {
+      const proto = CanvasRenderingContext2D.prototype, real = proto.fillText, tickers = new Set(DEMO.assets.map((a) => a.t));
+      const boxes = [];
+      proto.fillText = function (txt, x, y, ...rest) {
+        if (tickers.has(txt)) {
+          const w = this.measureText(txt).width, left = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x;
+          boxes.push({ txt, l: left, r: left + w, t: y - 9, b: y + 2 });
+        }
+        return real.call(this, txt, x, y, ...rest);
+      };
+      try { drawIntel(); } finally { proto.fillText = real; }
+      const bad = [];
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((c) => {
+        if (hit(a, c) > 1) bad.push(`${a.txt}/${c.txt}`);
+      }));
+      if (bad.length) found.push(`names${tag}: labels drawn over each other: ${bad.slice(0, 6).join(', ')}`);
+    };
+    nameOverlaps('');
+    const real = DEMO.assets.slice();
+    const seed = real[0];
+    for (let i = 1; i <= 6; i++) DEMO.assets.push({ ...seed, t: `CL${i}`, b: seed.b + 0.015 * i, v: seed.v + 0.006 * (i % 3) });
+    nameOverlaps(' (six names in one spot)');
+    DEMO.assets.length = 0;
+    DEMO.assets.push(...real);
+    drawIntel();
     // every control must take a click where it is painted
     for (const id of ['btnRun', 'btnExplain', 'selCal', 'tgAtmo', 'tgMarks', 'tgLinks']) {
       const el = document.getElementById(id);
