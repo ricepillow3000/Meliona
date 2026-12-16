@@ -304,22 +304,16 @@ html { scroll-behavior: smooth; }
     line-height: 1.08; }
 .showcase-body { font-size: 1.0625rem; color: #4A4640; max-width: 620px; line-height: 1.6; }
 
-/* Pillars - three ruled columns under a 3px rule, divided by hairlines */
-/* One row of three whatever the column's width (fixed 220px columns wrapped
-   to two plus an orphan in the band's half-width column, 2026-11-02). */
-.pillar-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+.pillar-row { display: grid; grid-template-columns: minmax(0, 1fr);
     gap: 0; margin-top: 18px; border-top: 3px solid #2E2A25; }
-.pillar-card { background: transparent; border: none;
-    border-left: 1px solid #C4BDAE; padding: 22px 22px 6px; min-width: 0;
-    text-align: left; }
-@media (max-width: 640px) {
-    .pillar-row { grid-template-columns: 1fr; }
-    .pillar-card { border-left: none; padding-left: 0;
-        border-bottom: 1px solid rgba(237,233,227,.18); padding-bottom: 18px; } }
-.pillar-card:first-child { border-left: none; padding-left: 0; }
+.pillar-card { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    gap: 4px 20px; align-items: baseline; padding: 16px 0; min-width: 0;
+    border-bottom: 1px solid #C4BDAE; text-align: left; }
+.pillar-card:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .pillar-card { grid-template-columns: minmax(0, 1fr); } }
 .pillar-label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700;
     font-size: 0.75rem; letter-spacing: .2em; text-transform: uppercase; color: #6A5030;
-    margin-bottom: 10px; }
+    margin: 0; }
 .pillar-desc { font-size: 0.9375rem; color: #4A4640; line-height: 1.55; text-wrap: pretty; }
 
 /* Tables: a receipt - the 3px rule over a hairline frame */
@@ -893,7 +887,7 @@ div[data-baseweb="select"] > div:hover { border-color: #9A7B4F !important; }
 .showcase-row .ar-rule::before { background: rgba(237,233,227,.18); }
 .showcase-row .ar-rule::after { background: #B8955E; }
 .showcase-row .pillar-row { border-top-color: #B8955E; }
-.showcase-row .pillar-card { border-left-color: rgba(237,233,227,.18); }
+.showcase-row .pillar-card { border-bottom-color: rgba(237,233,227,.18); }
 .showcase-row .pillar-label { color: #C6A26B; }
 .showcase-row .pillar-desc { color: #D8D1C5; }
 
