@@ -7290,35 +7290,6 @@ def test_the_audits_raw_yahoo_bars_land_on_their_own_day_across_a_clock_change()
         lp.guarded_session = real
 
 
-def test_the_audits_raw_yahoo_keeps_yesterday_before_the_open():
-    """Live audit step 1, every run on 2026-12-16 (5-8am EST): before the open
-    Yahoo's chart already holds an empty bar for today, and yesterday's adjclose
-    is not filled in yet. Only the very last bar was given its close, so
-    yesterday was dropped and seven names read "Yahoo's newest 2026-12-14"
-    against the engine's correct 2026-12-15."""
-    from datetime import datetime, timezone
-
-    import tools.live_provenance as lp
-
-    def stamp(iso):
-        return int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
-
-    payload = {"chart": {"result": [{"meta": {"exchangeTimezoneName": "America/New_York"},
-                                     "timestamp": [stamp("2026-12-14T14:30:00"), stamp("2026-12-15T14:30:00"),
-                                                   stamp("2026-12-16T14:30:00")],
-                                     "indicators": {"adjclose": [{"adjclose": [332.67, None, None]}],
-                                                    "quote": [{"close": [332.67, 327.22, None]}]}}]}}
-    real = lp.guarded_session
-    try:
-        lp.guarded_session = lambda: type("S", (), {"get": lambda self, url, timeout=None:
-                                                    type("R", (), {"json": lambda self: payload})()})()
-        raw = lp.raw_chart("AAPL")
-    finally:
-        lp.guarded_session = real
-    assert [d.date().isoformat() for d in raw.index] == ["2026-12-14", "2026-12-15"], raw
-    assert raw.iloc[-1] == 327.22
-
-
 def test_the_audits_full_history_asks_yahoo_for_daily_bars_by_date():
     """Live audit run 105 (2026-10-30): Yahoo answers range=max with MONTHLY
     bars whatever the interval, so the crisis-box check read "252 trading

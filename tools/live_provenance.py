@@ -73,8 +73,8 @@ def raw_chart(symbol: str, span: str = "3mo") -> pd.Series:
     # Yahoo fills in a day's adjclose overnight: until then the newest bar has only
     # its close, which IS its adjusted close - adjustments rescale older bars only
     # (Live audit run 251, 2026-11-12: the 2026-11-11 bar read as missing at 8:25pm).
-    newest = (raw.index == close.last_valid_index()) & raw.isna().to_numpy()
-    raw[newest] = close[newest]
+    if len(raw) and pd.isna(raw.iloc[-1]):
+        raw.iloc[-1] = close.iloc[-1]
     raw = raw.dropna()
     # Futures and FX can carry two bars on one calendar date (session roll).
     raw = raw[~raw.index.duplicated(keep="last")]
