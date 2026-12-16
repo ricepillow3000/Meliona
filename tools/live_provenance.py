@@ -67,6 +67,9 @@ def raw_chart(symbol: str, span: str = "3mo") -> pd.Series:
     close = pd.Series(quote if quote else np.nan, index=days, dtype=float)
     adj = res["indicators"].get("adjclose", [{}])[0].get("adjclose")
     raw = pd.Series(adj, index=days, dtype=float) if adj else close.copy()
+    traded = np.flatnonzero(close.notna().to_numpy())
+    if len(traded):
+        raw, close = raw.iloc[:traded[-1] + 1], close.iloc[:traded[-1] + 1]
     # Yahoo fills in a day's adjclose overnight: until then the newest bar has only
     # its close, which IS its adjusted close - adjustments rescale older bars only
     # (Live audit run 251, 2026-11-12: the 2026-11-11 bar read as missing at 8:25pm).
