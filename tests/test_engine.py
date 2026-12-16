@@ -499,6 +499,7 @@ class _FakeYahoo:
         # test ages a stamp by, whatever time the suite really runs
         ing._now = lambda: PINNED_NOW
         ing._NO_DATA.clear()                    # no empty name remembered from another test
+        ing._NEW_SPENT.clear()
         ing.RETRY_PAUSE = 0.0                   # no real waiting in a unit test
         real_download = ing.yf.download
 
@@ -6726,6 +6727,137 @@ def test_made_up_symbols_cannot_spend_the_days_yahoo_budget():
             globals()["_fake_history"] = real_hist
 
 
+def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
+    """2026-12-16 launch review: the 11-12 fix only remembers a name that came
+    back empty, so a script typing a NEW made-up name each time still spent the
+    5,000-request day and suggested names went dark for everyone. Yahoo
+    requests made for baskets with names we do not suggest share a rolling
+    day's allowance that leaves at least half the day to suggested names. It counts
+    real requests (one made-up name costs about ten), the same made-up names
+    asked again, and an isin basket's every name; past it the basket waits with
+    a reason, or shows its saved copy, and a suggested name still loads."""
+    import src.ingestion as ing
+    import src.netguard as ng
+
+    cap, cost = ing.NEW_REQUESTS_PER_DAY, 13
+    assert 0 < cap <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
+    real_spent, real_hist = ing._requests_spent, globals()["_fake_history"]
+    clock = ing.time.monotonic
+
+    def later(seconds):
+        ing.time.monotonic = lambda: clock() + seconds
+
+    def fill(prefix):
+        for i in range(cap + 1):
+            try:
+                ing._download_close_volume([f"{prefix}{i:04d}"], "2y")
+            except ing.NewNamesBusy:
+                return i
+            except ing.NoDataError:
+                pass
+        raise AssertionError("the allowance never ran out")
+
+    with _FakeYahoo() as fy:
+        ing._requests_spent = lambda: cost * sum(len(d) for d in fy.downloads)
+        globals()["_fake_history"] = lambda t, years=2.0: (
+            __import__("yfinance.utils", fromlist=["x"]).empty_df() if t.startswith("QV")
+            else real_hist(t, years))
+        try:
+            assert fill("QZ") == cap // cost, "the allowance must count requests, not names"
+            n = len(fy.downloads)
+            try:
+                ing._download_close_volume(["QZOVER"], "2y")
+                raise AssertionError("a name past the allowance was downloaded")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+            assert len(fy.downloads) == n
+            ing._download_close_volume(["AAPL"], "2y")
+            assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
+            later(86401)
+            ing._download_close_volume(["QZOVER"], "2y")
+            assert fy.downloads[-1] == ["QZOVER"], "a day on the allowance must come back"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            n, big = len(fy.downloads), [f"QU{i:04d}" for i in range(ing.MAX_UNIVERSE)]
+            for hour in range(24):
+                later(hour * 3600)
+                try:
+                    ing._download_close_volume(big, "2y", use_cache=False)
+                except ing.NoDataError:
+                    pass
+            ing.time.monotonic = clock
+            day = cost * sum(len(d) for d in fy.downloads[n:])
+            assert day <= cap + cost * ing.MAX_UNIVERSE, f"one visitor's big basket spent {day} in a day"
+
+            ing._NEW_SPENT.clear()
+            fill("QV")
+            n = len(fy.downloads)
+            later(ing.NO_DATA_TTL + 1)
+            try:
+                ing._download_close_volume(["QV0000"], "2y")
+                raise AssertionError("a made-up name was asked again for free 15 minutes on")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+            assert len(fy.downloads) == n, "the same made-up names were downloaded again"
+            ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            fill("QY")
+            try:
+                ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
+                raise AssertionError("a held-back name was dropped from its basket without a word")
+            except ing.NoDataError as exc:
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
+
+            ing._NEW_SPENT.clear()
+            old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            fill("QW")
+            ing._now = lambda: PINNED_NOW + __import__("datetime").timedelta(hours=7)
+            stale = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")
+            assert list(stale.columns) == list(old.columns), "the saved basket was not shown while busy"
+
+            ing._NEW_SPENT.clear()
+            n = len(fy.downloads)
+            try:
+                ing._download_close_volume(["AAPL", "MSFT", "US0000000AA1"], "2y")
+            except ing.NoDataError:
+                pass
+            sent = cost * sum(len(d) for d in fy.downloads[n:])
+            spent = sum(c for _, c in ing._NEW_SPENT)
+            assert sent and spent >= sent, f"an isin basket made {sent} requests but spent {spent}"
+
+            import threading
+            ing._NEW_SPENT[:] = [(clock(), cap - cost)]
+            n, slow = len(fy.downloads), ing.yf.download
+            gate, inside, crashed = threading.Barrier(30), threading.Barrier(30, timeout=60), []
+
+            def crowd(k):
+                gate.wait()
+                try:
+                    ing._download_close_volume([f"QT{k:02d}{i:02d}" for i in range(25)], "2y")
+                except ing.NoDataError:
+                    pass
+                except Exception as exc:
+                    crashed.append(repr(exc))
+
+            ing.yf.download = lambda *a, **k: (inside.wait(), slow(*a, **k))[1]
+            try:
+                runners = [threading.Thread(target=crowd, args=(k,)) for k in range(30)]
+                for r in runners:
+                    r.start()
+                for r in runners:
+                    r.join()
+            finally:
+                ing.yf.download = slow
+            assert not crashed, crashed[:3]
+            rush = cost * sum(len(d) for d in fy.downloads[n:])
+            assert rush <= cost, f"30 baskets at once spent {rush} with {cost} left"
+        finally:
+            ing.time.monotonic, ing._requests_spent = clock, real_spent
+            globals()["_fake_history"] = real_hist
+
+
 def test_a_real_name_beside_made_up_ones_does_not_triple_their_cost():
     """2026-11-13 audit: the 11-12 fix stopped retrying a download that brought
     back nothing, but one real name in the basket brought back something, so
@@ -6862,6 +6994,245 @@ def test_the_audits_raw_newest_bar_is_its_close_until_yahoo_adjusts_it():
         assert list(lp.raw_chart("X").index) == [pd.Timestamp("2025-11-11")], "an older blank was filled"
     finally:
         lp.guarded_session = real
+
+
+def test_the_audits_second_source_is_fred_and_never_passes_in_silence():
+    """2026-12-16 launch review: every Live audit printed "SKIP ... Stooq
+    unreachable" - Stooq now wants a key - so no close was ever checked against
+    a second vendor while the docs said it was. The S&P 500 close is checked
+    against FRED's SP500 (S&P Dow Jones' official close) on the newest day both
+    have, a mismatch fails, and FRED unreachable is a SKIP said out loud."""
+    import io
+
+    import tools.live_provenance as lp
+
+    csv = "observation_date,SP500\n2026-12-11,6950.10\n2026-12-14,\n2026-12-15,6893.46\n"
+    ours = pd.Series([6950.1, 6984.58, 6893.46, 6900.0],
+                     index=pd.to_datetime(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]))
+    asked, real, start = [], lp.urllib.request.urlopen, len(lp.results)
+
+    def fred(req, timeout=None):
+        asked.append(req.full_url)
+        return io.StringIO(csv)
+
+    said = io.StringIO()
+    try:
+        lp.urllib.request.urlopen = fred
+        with __import__("contextlib").redirect_stdout(said):
+            lp.second_source("^GSPC", ours)
+            lp.second_source("AAPL", ours)
+            lp.second_source("^GSPC", ours * 1.01)
+            lp.second_source("^GSPC", ours.shift(-1).dropna())
+            lp.second_source("^GSPC", pd.concat([ours, pd.Series([7000.0], index=[pd.Timestamp("2027-01-04")])]))
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+            lp.second_source("^GSPC", ours)
+            lp.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
+                __import__("http.client").client.IncompleteRead(b""))
+            lp.second_source("^GSPC", ours)
+    finally:
+        lp.urllib.request.urlopen = real
+    got = lp.results[start:]
+    del lp.results[start:]
+    assert asked == ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"] * 4, asked
+    assert [ok for _, ok, _ in got] == [True, False, False], f"a day's shift or a stale FRED passed: {got}"
+    assert "2026-12-15" in got[0][2] and "FRED" in got[0][2], got[0]
+    assert "SKIP  ^GSPC second source: FRED unreachable" in said.getvalue(), said.getvalue()
+    assert "SKIP  ^GSPC second source: FRED is behind" in said.getvalue(), said.getvalue()
+    assert said.getvalue().count("FRED unreachable") == 2, said.getvalue()
+
+
+def test_the_xff_check_fails_when_every_visitor_shares_one_address():
+    """2026-12-16 launch review: serve.py counts visitors by the last
+    X-Forwarded-For hop. If Railway's edge appended its own address there, every
+    visitor would be one address and the 31st person at once would be turned
+    away - nothing checked it. Two runners on two addresses: one uses up its
+    quota of new sessions, the other keeps knocking. The judge fails if the
+    second is turned away while the first is held, and never passes in silence."""
+    import serve
+    from tools import xff_check as xc
+
+    assert xc.NEW_SESSIONS_PER_MINUTE == serve.NEW_SESSIONS_PER_MINUTE
+
+    def run(start, oks, refused_from=None):
+        return [{"t": start + i, "ok": True} if refused_from is None or i < refused_from
+                else {"t": start + i, "ok": False, "status": 403} for i in range(oks)]
+
+    a = run(100, 120, refused_from=60)
+    fine = run(100, 120)
+    shared = [{"t": 100 + i, "ok": True} if i < 60 else {"t": 100 + i, "ok": False, "status": 403} for i in range(120)]
+    assert xc.verdict(a, fine, "1.1.1.1", "2.2.2.2")[0] == "PASS"
+    status, why = xc.verdict(a, shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, why
+    status, why = xc.verdict(run(100, 120, refused_from=55), shared, "1.1.1.1", "2.2.2.2")
+    assert status == "FAIL" and "one address" in why, f"the knocks share the quota too: {why}"
+    assert xc.verdict(a, fine, "1.1.1.1", "1.1.1.1")[0] == "SKIP", "same address proves nothing"
+    assert xc.verdict(run(100, 120), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "the limit never held"
+    assert xc.verdict(run(100, 120, 0), fine, "1.1.1.1", "2.2.2.2")[0] == "FAIL", "never let in"
+    assert xc.verdict(a, run(0, 50), "1.1.1.1", "2.2.2.2")[0] == "SKIP", "no overlap proves nothing"
+    assert xc.verdict(a, [dict(e, error="timeout", ok=False) for e in fine],
+                      "1.1.1.1", "2.2.2.2")[0] == "SKIP", "network errors are not refusals"
+    edge = [dict(e, ok=False, status=502) if e["t"] == 170 else e for e in run(100, 120)]
+    assert xc.verdict(edge, fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", "a 502 from the edge is not the limit"
+    assert xc.verdict(run(100, 120, refused_from=30), fine, "1.1.1.1", "2.2.2.2")[0] != "PASS", \
+        "refused before 60 sessions in a minute is not serve.py's limit"
+    flaky = [dict(e, ok=False, error="TimeoutError") if e["t"] % 2 else e for e in fine]
+    status, why = xc.verdict(a, flaky, "1.1.1.1", "2.2.2.2")
+    assert status != "PASS" or "got in 30 of 60" in why, why
+
+
+def test_one_visitor_is_one_address_behind_railways_rotating_proxy_hops():
+    """The XFF check on the live site (2026-12-16): one runner opened 324 sessions
+    in 150s and was never refused. Railway's edge writes X-Forwarded-For as the
+    client plus one of its own proxy hops, and that last hop changes from
+    connection to connection, so one visitor looked like many. The edge sets
+    X-Real-IP to the client itself, replacing any copy the client sent."""
+    import serve
+
+    def seen(proxy_hop, real="3.41.210.121", spoof=b"6.6.6.6"):
+        return serve.client_address({"headers": [
+            (b"x-forwarded-for", spoof + b", " + real.encode() + b", " + proxy_hop),
+            (b"x-real-ip", real.encode())]})
+
+    hops = (b"100.64.0.7", b"10.4.2.9", b"34.82.11.5")
+    assert {seen(h) for h in hops} == {"3.41.210.121"}, [seen(h) for h in hops]
+    assert seen(b"100.64.0.7", real="13.86.110.179") == "13.86.110.179", "another visitor is another address"
+    assert seen(b"10.0.0.1", real="2001:db8:1:2:aaaa::1") == "2001:db8:1:2::/64"
+    assert serve.client_address({"headers": [(b"x-real-ip", b"9.9.9.9"), (b"x-real-ip", b"8.8.8.8")]}) == "8.8.8.8"
+    import logging
+    said = []
+    handler = logging.Handler()
+    handler.emit = lambda record: said.append(record.getMessage())
+    serve.log.addHandler(handler)
+    try:
+        for _ in range(3):
+            assert serve.client_address({"headers": [(b"x-real-ip", b"not-an-ip"),
+                                                     (b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2"
+    finally:
+        serve.log.removeHandler(handler)
+    assert len(said) == 1, f"once a minute, not once a request: {said}"
+    assert any("X-Real-IP" in m for m in said) and not any("not-an-ip" in m for m in said), \
+        f"a bad X-Real-IP falls back out loud, without logging what the client sent: {said}"
+    assert serve.client_address({"headers": [(b"x-forwarded-for", b"1.1.1.1, 2.2.2.2")]}) == "2.2.2.2", \
+        "no X-Real-IP (local, Docker): the last X-Forwarded-For hop as before"
+
+
+def test_the_live_hold_runner_fakes_its_x_real_ip_so_a_pass_proves_the_edge_replaces_it():
+    """serve.py trusts X-Real-IP because Railway's edge is said to set it and
+    replace a client's copy (forum threads, not docs). If it did not, a client
+    could dodge the limit with a fresh fake each time, or aim a victim's address
+    to lock them out. On the live site the hold runner sends a random fake from
+    a documentation range every time, so the limit holding proves the edge
+    replaced it. A normal visitor (knock) and local runs send none."""
+    import ipaddress
+
+    from tools import xff_check as xc
+
+    sent = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_connect(url, **kw):
+        sent.append(kw.get("additional_headers") or {})
+        return Conn()
+
+    real_connect, real_run, real_ip = xc.connect, xc.run, xc.public_ip
+    try:
+        xc.connect = fake_connect
+        for _ in range(20):
+            xc.knock_once("https://x", None, spoof=True)
+        fakes = {h["X-Real-IP"] for h in sent}
+        assert len(fakes) > 5, fakes
+        assert all(ipaddress.ip_address(f) in ipaddress.ip_network("203.0.113.0/24") for f in fakes), fakes
+        sent.clear()
+        xc.knock_once("https://x", None)
+        xc.knock_once("http://x", "1.1.1.1")
+        assert sent == [{}, {"X-Forwarded-For": "1.1.1.1"}], sent
+
+        asked = []
+        xc.run = lambda site, seconds, every, hop, spoof=False: asked.append((hop, spoof)) or []
+        xc.public_ip = lambda: "0"
+        import os
+        import tempfile
+        out = os.path.join(tempfile.mkdtemp(), "o.json")
+        saved = os.environ.pop("GITHUB_RUN_ID", None)
+        try:
+            for argv in (["hold", "https://x", out], ["knock", "https://x", out],
+                         ["hold", "http://x", out, "--as-hop", "1.1.1.1"]):
+                xc.main(argv)
+        finally:
+            if saved is not None:
+                os.environ["GITHUB_RUN_ID"] = saved
+        assert asked == [(None, True), (None, False), ("1.1.1.1", False)], asked
+    finally:
+        xc.connect, xc.run, xc.public_ip = real_connect, real_run, real_ip
+
+
+def test_the_xff_runners_wait_for_each_other_before_knocking():
+    """The first live run (2026-12-16) queued the runners one after the other:
+    knock was done before hold began, so nothing overlapped and nothing was
+    proved. Each runner now waits until its partner's job is running, and gives
+    up out loud when the partner never starts or has already finished."""
+    from tools import xff_check as xc
+
+    class Clock:
+        now = 0.0
+
+        def time(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.now += seconds
+
+    def jobs_after(starts_at, status="in_progress"):
+        return lambda: [{"name": "runner (hold)", "status": "in_progress"},
+                        {"name": "runner (knock)", "status": status if clock.now >= starts_at else "queued"}]
+
+    real = xc.time
+    try:
+        clock = xc.time = Clock()
+        assert xc.wait_for_partner(jobs_after(95), "runner (knock)") == ""
+        assert 95 <= clock.now < 120
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(10**6), "runner (knock)")
+        assert "never started" in why and clock.now <= xc.PARTNER_WAIT + 30, why
+        clock.now = 0.0
+        why = xc.wait_for_partner(jobs_after(0, "completed"), "runner (knock)")
+        assert "already finished" in why and clock.now == 0, why
+        clock.now = 0.0
+
+        def broken():
+            raise OSError("api down")
+        why = xc.wait_for_partner(broken, "runner (knock)")
+        assert "could not read" in why, why
+        clock.now = 0.0
+        assert "never started" in xc.wait_for_partner(lambda: [], "runner (knock)")
+    finally:
+        xc.time = real
+
+    import io
+    import os
+    import tempfile
+    from contextlib import redirect_stdout
+    asked, real_wait, real_env = [], xc.wait_for_partner, dict(os.environ)
+    real_run, real_ip = xc.run, xc.public_ip
+    try:
+        xc.run, xc.public_ip = (lambda *a: []), (lambda: "0")
+        os.environ.update(GITHUB_RUN_ID="1", GITHUB_REPOSITORY="o/r", GITHUB_TOKEN="x")
+        xc.wait_for_partner = lambda jobs, partner: asked.append(partner) or "runner (x) already finished"
+        out, said = os.path.join(tempfile.mkdtemp(), "o.json"), io.StringIO()
+        with redirect_stdout(said):
+            codes = [xc.main([mode, "http://x", out]) for mode in ("hold", "knock")]
+        assert asked == ["runner (knock)", "runner (hold)"], asked
+        assert codes == [1, 1] and said.getvalue().count("SKIP") == 2, said.getvalue()
+    finally:
+        xc.wait_for_partner, xc.run, xc.public_ip = real_wait, real_run, real_ip
+        os.environ.clear()
+        os.environ.update(real_env)
 
 
 def test_the_audits_newest_bar_failure_shows_yahoos_last_raw_bars():
@@ -8602,6 +8973,30 @@ def test_the_mutation_harness_refuses_a_copy_that_is_red_before_any_bug():
         assert mc.main(["M01"]) != 0
     finally:
         mc.first_red, mc.run = real
+
+
+def test_the_mutation_copy_lists_the_same_files_git_does():
+    """The harness copies the repo without .git, and a test that asks
+    git for the file list (added 2026-12-04) errored in that copy. So the
+    harness stopped at its control run every week from 2026-12-07 on and
+    planted no bug. A copy must answer `git ls-files` like the checkout."""
+    import subprocess
+    import tempfile
+
+    import tools.mutation_check as mc
+
+    def listed(where):
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=where, capture_output=True, text=True)
+        assert out.returncode == 0, f"git ls-files failed in {where}: {out.stderr.strip()}"
+        return {n for n in out.stdout.split("\0") if n}
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    left_out = ("data/", "logs/")
+    want = {n for n in listed(root) if not n.startswith(left_out) and "__pycache__" not in n}
+    with tempfile.TemporaryDirectory(prefix="mut-test-") as tmp:
+        copy = pathlib.Path(tmp) / "repo"
+        mc.make_copy(copy)
+        assert listed(copy) == want
 
 
 def test_var_reads_the_loss_tail_and_cvar_averages_the_days_at_or_past_it():

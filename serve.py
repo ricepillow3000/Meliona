@@ -27,12 +27,12 @@ and (2026-11-10) messages a minute over its open sessions - each click is a
 message that reruns the page, and nothing capped them inside an open session. A visitor never comes near the caps - one page is one session and
 about forty requests - so they only stop a script flooding the one process
 every visitor shares. Over a cap: HTTP 429, or the websocket closed with
-1013 ("try again later"). The address is read from the last hop Railway's
-proxy appended to X-Forwarded-For (an address the client typed sits to its
-left), counted in memory for a minute and never written down; a refusal is
-logged with a scrambled form of it (PRIVACY.md). The health check is never
-limited, so Railway's own probe cannot be refused. Server errors (5xx) are
-logged too. Pinned by test_one_address_cannot_flood_the_shared_process.
+1013 ("try again later"). The address is X-Real-IP, which Railway's edge
+sets to the client (tools/xff_check.py proves it live daily); with none, the
+last X-Forwarded-For hop. It is counted in memory for a minute and never
+written down; a refusal is logged with a scrambled form of it (PRIVACY.md).
+The health check is never limited, so Railway's own probe cannot be refused.
+Server errors (5xx) are logged too. Pinned by test_one_address_cannot_flood_the_shared_process.
 """
 
 from __future__ import annotations
@@ -166,6 +166,7 @@ WINDOW = 60.0
 MAX_TRACKED = 20_000            # addresses held at once; the quietest go first
 
 log = logging.getLogger("meliona.ratelimit")
+_BAD_REAL_IP = [float("-inf")]
 if not log.handlers:            # serve.py runs before main.py's setup_logging
     _h = logging.StreamHandler(sys.stderr)
     _h.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"))
@@ -182,13 +183,26 @@ def scrambled(addr: str) -> str:
 
 
 def client_address(scope) -> str:
-    """the last hop the proxy appended - read across every x-forwarded-for line,
-    so a second line the client sent can't pick the address. an ipv6 /64 is one
-    customer's block, so it counts as one address (else 2^64 fresh ones)."""
-    hops = [h.strip() for name, value in scope.get("headers", []) if name == b"x-forwarded-for"
+    """the visitor's own address. railway's edge is said (forum threads) to set
+    x-real-ip to the client and replace any copy the client sent - the daily xff
+    check proves it live; its x-forwarded-for ends in one of its own proxy hops,
+    which changes per connection. with no valid x-real-ip (local,
+    docker) it is the last x-forwarded-for hop, read across every line. an ipv6
+    /64 is one customer's block, so it counts as one address (else 2^64 fresh ones)."""
+    headers = scope.get("headers", [])
+    real = [value.decode("latin-1").strip() for name, value in headers if name == b"x-real-ip"]
+    hops = [h.strip() for name, value in headers if name == b"x-forwarded-for"
             for h in value.decode("latin-1").split(",") if h.strip()]
     client = scope.get("client")
     addr = hops[-1] if hops else (client[0] if client else "unknown")
+    if real:
+        try:
+            ipaddress.ip_address(real[-1])
+            addr = real[-1]
+        except ValueError:
+            if time.monotonic() - _BAD_REAL_IP[0] > WINDOW:
+                _BAD_REAL_IP[0] = time.monotonic()
+                log.warning("X-Real-IP is not an address; falling back to the last X-Forwarded-For hop")
     try:
         ip = ipaddress.ip_address(addr)
     except ValueError:
