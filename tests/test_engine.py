@@ -5844,6 +5844,42 @@ def test_the_skeleton_paints_first_and_the_hero_lifts_it():
         f"static/ is served to the public; keep it to public files: {served}"
 
 
+def test_the_veil_hands_off_to_the_hero_fast():
+    """Owner, ME-44: the skeleton showed a little long on first load. The veil
+    held .3 s and then faded .55 s after the hero arrived, and the hero's own
+    arrival waited for it behind that. The hand-off is one short fade now, and
+    the hero's first arrival starts as it begins."""
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    css = (root / "static" / "app.css").read_text(encoding="utf-8")
+    rule = re.search(r"#boot-skel\s*\{[^}]*?transition:\s*opacity\s+([\d.]+)s\s+[\w-]+(?:\s+([\d.]+)s)?",
+                     css).groups()
+    assert float(rule[0]) + float(rule[1] or 0) <= 0.35, \
+        f"the veil takes {rule} to hand off to the hero"
+    main = (root / "main.py").read_text(encoding="utf-8")
+    block = main.split(".hero-crest { animation", 1)[1].split("</style>", 1)[0]
+    delays = [float(a or b) for a, b in re.findall(
+        r"animation-delay:\s*([\d.]+)s|\)\s+([\d.]+)s backwards", block)]
+    assert min(delays) <= 0.35, f"the hero's first arrival waits {min(delays)}s"
+
+
+def test_the_server_pays_the_heavy_imports_before_the_first_visitor():
+    """Owner, ME-44: the first visitor after each restart paid ~1.3 s of
+    imports (scipy, yfinance, plotly) before the hero was sent. serve.py runs in
+    the same process as main.py, so it loads them at start, where Railway's
+    health-gated deploy absorbs them."""
+    import subprocess
+    import sys
+    root = pathlib.Path(__file__).resolve().parent.parent
+    out = subprocess.run(
+        [sys.executable, "-c",
+         "import serve, sys; print([m in sys.modules for m in "
+         "('scipy.stats', 'scipy.optimize', 'yfinance', 'plotly.graph_objects')])"],
+        cwd=root, capture_output=True, text=True, timeout=120, check=True).stdout.strip()
+    assert out == "[True, True, True, True]", \
+        f"serve.py leaves scipy/yfinance/plotly for the first visitor: {out}"
+
+
 def test_a_running_script_is_visible_to_the_visitor():
     """John, 2026-10-19: "the loading wheel has no animation or no clear
     noticeable visual that it is loading". Streamlit's running indicator lives
