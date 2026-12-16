@@ -2,7 +2,7 @@
 set -euo pipefail
 shopt -s nocasematch
 for arg in "$@"; do
-  if [[ "$arg" == --no-verify || "$arg" =~ ^-[a-z]*n[a-z]*$ ]]; then
+  if [[ ( ${#arg} -ge 6 && "--no-verify" == "$arg"* ) || "$arg" =~ ^-[apeiosvqz]*n ]]; then
     echo "coinflip-commit: drop --no-verify (-n): skipping the hooks skips the git gate and its coin" >&2
     exit 1
   fi
@@ -17,7 +17,7 @@ if [ -z "$(git config user.name || true)" ] || [ -z "$(git config user.email || 
   exit 1
 fi
 hooks="$(git rev-parse --git-path hooks)"
-if [ -f "$hooks/gate.py" ] && grep -qs gate.py "$hooks/commit-msg"; then
+if [ -f "$hooks/gate.py" ] && [ -x "$hooks/commit-msg" ] && grep -qs gate.py "$hooks/commit-msg"; then
   echo "coin: left to the git gate, its commit-msg hook flips it" >&2
   exec git commit "$@"
 fi
@@ -27,4 +27,4 @@ if [ $((byte % 2)) -eq 0 ]; then
   exec git commit "$@"
 fi
 echo "coin: tails, Co-Authored-By: Claude" >&2
-exec git commit "$@" --trailer "Co-Authored-By: Claude <noreply@anthropic.com>"
+exec git commit --trailer "Co-Authored-By: Claude <noreply@anthropic.com>" "$@"

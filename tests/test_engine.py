@@ -9233,14 +9233,28 @@ def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate(
         before = last()
         refused = commit("-m", f"I sneaked one in\n\n{trailer}")
         assert refused.returncode != 0 and last() == before, "refuse a message that already carries a co-author line"
-        for skip in ("--no-verify", "-n", "-nm"):
+        for skip in ("--no-verify", "--no-veri", "--no-v", "-n", "-nm", "-an"):
             out = commit(skip, "I skipped the gate")
             assert out.returncode != 0 and last() == before and "no-verify" in out.stderr, \
                 f"refuse {skip}: skipping the hooks skips the gate and its coin"
 
+        assert commit("-mnits I kept a short message").returncode == 0, "-m with its message attached is a normal commit, not -n"
+
+        tracked = repo / "f.txt"
+        for n in range(16):
+            tracked.write_text(f"{n}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, env=env)
+            out = subprocess.run(["bash", str(script), "-m", f"I changed f {n}", "--", "f.txt"], cwd=repo, env=env,
+                                 capture_output=True, text=True)
+            assert out.returncode == 0, f"a commit naming files after -- must work on heads and tails: {out.stderr.strip()}"
+
         hooks = repo / ".git" / "hooks"
         (hooks / "gate.py").write_text("", encoding="utf-8")
         (hooks / "commit-msg").write_text("#!/bin/sh\n: gate.py\n", encoding="utf-8")
+        (hooks / "commit-msg").chmod(0o644)
+        out = commit("-m", "I have a gate that git will not run")
+        assert out.returncode == 0 and "left to the git gate" not in out.stderr, \
+            "git skips a commit-msg hook that is not executable: then the script must flip the coin itself"
         (hooks / "commit-msg").chmod(0o755)
         for n in range(12):
             out = commit("-m", f"I left the coin to the gate {n}")
@@ -9368,11 +9382,14 @@ def test_every_session_installs_the_official_pstack_not_only_the_backup():
             assert out.returncode == 0, "the install hook never blocks a session start"
             return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
 
-        assert run() == ["plugin list", "plugin marketplace add cursor/plugins",
-                         "plugin install pstack@cursor-plugins --scope user"], \
-            "with pstack missing, add only the official cursor/plugins marketplace and install pstack@cursor-plugins"
+        timer = tmp / "timeout"
+        timer.write_text(f'#!/bin/sh\necho "timeout $1" >> "{calls}"\nshift\nexec "$@"\n', encoding="utf-8")
+        timer.chmod(0o755)
+        assert run() == ["timeout 60", "plugin list", "timeout 60", "plugin marketplace add cursor/plugins",
+                         "timeout 60", "plugin install pstack@cursor-plugins --scope user"], \
+            "with pstack missing, add only the official cursor/plugins marketplace and install pstack@cursor-plugins, each under timeout 60 so a stalled download never holds up the session start"
         listed.write_text("", encoding="utf-8")
-        assert run() == ["plugin list"], "with the official pstack already installed, change nothing"
+        assert run() == ["timeout 60", "plugin list"], "with the official pstack already installed, change nothing"
         where = set((tmp / "where").read_text(encoding="utf-8").split())
         assert str(root) not in where, \
             "run claude plugin commands from $HOME: run inside the repo they can rewrite its .claude/settings.json pin"
