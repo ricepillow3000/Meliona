@@ -1,6 +1,6 @@
 #!/bin/bash
 py=""
-for candidate in python3 python; do
+for candidate in python3 python py; do
   if command -v "$candidate" >/dev/null && "$candidate" -c "" >/dev/null 2>&1; then
     py="$candidate"
     break
@@ -8,7 +8,7 @@ for candidate in python3 python; do
 done
 if [ -z "$py" ]; then
   if [ "${1:-1}" = 1 ]; then
-    echo '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "Lauren Tan'"'"'s official /pstack:poteto-mode did not load this session: no working python3 or python was found, and the loader needs one. Tell John."}}'
+    echo '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "Lauren Tan'"'"'s official /pstack:poteto-mode did not load this session: no working python3, python or py was found, and the loader needs one. Tell John."}}'
   fi
   exit 0
 fi
@@ -19,6 +19,8 @@ import re
 import sys
 
 base, part = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+if not base.is_dir():
+    base = pathlib.Path.home() / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
 parts, size = 3, 8400
 
 
@@ -46,10 +48,15 @@ for number, piece in pieces:
     if not chunks or len(chunks[-1][1]) + len(piece) > size:
         chunks.append([number, ""])
     chunks[-1][1] += piece
+if not chunks:
+    if part == 1:
+        say(f"Lauren Tan's official /pstack:poteto-mode did not load this session: {skill} is empty "
+            "(a plugin update may be half done). Tell John.")
+    sys.exit(0)
 total = min(len(chunks), parts)
 if part > total:
     sys.exit(0)
-start, text = chunks[part - 1]
+text = chunks[part - 1][1]
 if part == parts and len(chunks) > parts:
     text += f"\n[This skill is longer than {parts} parts. Read the rest now from {skill}, from line {chunks[parts][0]}.]"
 say(f"[poteto-mode, part {part} of {total}] John turned on Lauren Tan's official /pstack:poteto-mode for every session, "

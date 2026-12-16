@@ -9090,8 +9090,8 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             "pathlib.Path(sys.argv[1], h, 'gate.py').write_text('')\n"
             "pathlib.Path(sys.argv[1], h, 'commit-msg').write_text('exec python3 gate.py')\n", encoding="utf-8")
 
-        def start():
-            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo)}
+        def start(path=os.environ["PATH"]):
+            env = {**os.environ, "HOME": str(tmp / "home"), "CLAUDE_PROJECT_DIR": str(repo), "PATH": path}
             return subprocess.run(["bash", ".claude/hooks/session-start.sh"], cwd=repo, env=env,
                                   capture_output=True, text=True).stdout
 
@@ -9117,8 +9117,29 @@ def test_the_session_hook_finds_the_gate_in_a_later_vault_and_warns_when_there_i
             subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin", elsewhere], check=True)
             start()
             assert not gate.exists(), f"an installer in a folder that is not my vault on github.com ({elsewhere}) must never run"
+        subprocess.run(["git", "-C", str(far.parent.parent.parent), "remote", "set-url", "origin",
+                        "https://github.com/ricepillow3000/second-brain-vault.git"], check=True)
+        start(_windows_pythons(tmp / "winbin", broken=("python3",), working=("python",)))
+        assert gate.exists(), "on Windows python3 is often the Microsoft Store stub that only fails: install the gate with python"
+        gate.unlink()
+        (gate.parent / "commit-msg").unlink()
         shutil.rmtree(far)
         assert "git gate is not installed" in start(), "with no installer anywhere the hook must say the gate is missing"
+
+
+def _windows_pythons(folder, broken, working):
+    """A PATH like a Windows laptop's: each name in broken is the Microsoft Store
+    stub that only fails, each name in working runs this Python."""
+    import os
+    import sys
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in broken:
+        (folder / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+    for name in working:
+        (folder / name).write_text(f'#!/bin/sh\nexec "{pathlib.Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8")
+        (folder / name).chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
 
 
 def test_the_merge_coin_rules_agree():
@@ -9198,20 +9219,24 @@ def test_every_session_starts_in_the_official_poteto_mode():
     (measured: 9,900 whole, 10,100 cut) and joins parallel hooks in the order they
     finish, so each part stands alone and says which part it is."""
     import json
+    import os
     import shutil
     import subprocess
     import tempfile
     root = pathlib.Path(__file__).resolve().parent.parent
+    assert "*.sh text eol=lf" in (root / ".gitattributes").read_text(encoding="utf-8"), \
+        ".gitattributes: keep *.sh text eol=lf, or a Windows checkout turns every hook into CRLF syntax errors"
     hook = root / ".claude" / "hooks" / "poteto-mode-on.sh"
     assert hook.is_file(), "add .claude/hooks/poteto-mode-on.sh: it loads the official poteto-mode at session start"
+    bash = shutil.which("bash")
     with tempfile.TemporaryDirectory() as tmp:
         home = pathlib.Path(tmp)
         cache = home / ".claude" / "plugins" / "cache" / "cursor-plugins" / "pstack"
 
-        def parts(path="/usr/local/bin:/usr/bin:/bin"):
+        def parts(path=os.environ["PATH"]):
             got = []
             for part in ("1", "2", "3"):
-                out = subprocess.run(["/bin/bash", str(hook), part], env={"HOME": str(home), "PATH": path},
+                out = subprocess.run([bash, str(hook), part], env={**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PATH": path},
                                      capture_output=True, text=True)
                 assert out.returncode == 0, "the hook never blocks a session"
                 if out.stdout.strip():
@@ -9235,6 +9260,7 @@ def test_every_session_starts_in_the_official_poteto_mode():
         official = "".join(f"rule line {n}\n" for n in range(600)) + "x" * 12000 + "\nLAST PLAYBOOK LINE\n"
         skill = install("0.15.51", official)
         install("0.9.2", "old playbook\n")
+        install("latest", "not a version\n")
         (cache / "0.16.0").mkdir()
         (cache / "manifest.json").write_text("{}", encoding="utf-8")
         got = parts()
@@ -9257,14 +9283,14 @@ def test_every_session_starts_in_the_official_poteto_mode():
         install("latest", "the only install\n")
         assert "the only install" in "".join(parts()), "a folder not named like a version still loads when it is the only install"
 
-        windows = home / "winbin"
-        windows.mkdir()
-        (windows / "python3").write_text("#!/bin/sh\necho 'Python was not found; run without arguments to install from the Microsoft Store' >&2\nexit 9009\n",
-                                         encoding="utf-8")
-        (windows / "python3").chmod(0o755)
-        (windows / "python").symlink_to(shutil.which("python3"))
-        assert "the only install" in "".join(parts(path=f"{windows}:/usr/bin:/bin")), \
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win1", broken=("python3",), working=("python",)))), \
             "on Windows python3 is often the Microsoft Store stub that only fails: fall back to python"
+        assert "the only install" in "".join(parts(path=_windows_pythons(home / "win2", broken=("python3", "python"), working=("py",)))), \
+            "with only the py launcher working, use py"
+
+        (cache / "latest" / "skills" / "poteto-mode" / "SKILL.md").write_text("", encoding="utf-8")
+        empty = parts()
+        assert len(empty) == 1 and "empty" in empty[0], "an empty SKILL.md (an update half done) says so once instead of going quiet"
 
         no_python = parts(path=str(home / "empty"))
         assert len(no_python) == 1 and "python3" in no_python[0], \
@@ -9371,10 +9397,10 @@ def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
         subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com",
                         "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base"], check=True, env=env)
 
-        def stop(active=False):
+        def stop(active=False, path=env["PATH"]):
             mark.unlink(missing_ok=True)
             run = subprocess.run(["bash", str(hook)], cwd=repo, input=json.dumps({"stop_hook_active": active}),
-                                 env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark)},
+                                 env={**env, "CLAUDE_PROJECT_DIR": str(repo), "STOP_MARK": str(mark), "PATH": path},
                                  capture_output=True, text=True)
             return run.returncode, run.stderr, mark.exists()
 
@@ -9386,6 +9412,10 @@ def test_the_stop_hook_runs_the_checks_on_changed_work_and_blocks_a_fail():
         code, err, ran = stop()
         assert code == 2 and ran and "FAIL  tests" in err, "a failing check exits 2 and shows the failing lines"
         assert stop(active=True) == (0, "", False), "a stop already continued by this hook goes through: no endless loop"
+        (repo / "broken").unlink()
+        code, err, ran = stop(path=_windows_pythons(pathlib.Path(tmp) / "winbin", broken=("python",), working=("python3",)))
+        assert (code, ran) == (0, True), \
+            f"a python that is only the Windows Store stub is not a failed check: run tools.check with a python that works ({err.strip()})"
 
 
 def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():

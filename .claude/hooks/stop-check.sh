@@ -9,7 +9,17 @@ base="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD 2>/dev
 if [ -z "$(git diff --name-only "$base" --)$(git ls-files --others --exclude-standard)" ]; then
   exit 0
 fi
-py="$(command -v python || command -v python3 || echo python)"
+py=""
+for candidate in python python3 py; do
+  if command -v "$candidate" >/dev/null && "$candidate" -c "" >/dev/null 2>&1; then
+    py="$candidate"
+    break
+  fi
+done
+if [ -z "$py" ]; then
+  echo "No working python, python3 or py was found, so python -m tools.check could not run. Tell John." >&2
+  exit 2
+fi
 log="$(mktemp)"
 if "$py" -m tools.check >"$log" 2>&1; then
   rm -f "$log"
