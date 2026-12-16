@@ -88,7 +88,7 @@ BUGS = [
     ("M57", ".streamlit/config.toml", "enableAgentApi = false\n", "enableAgentApi = true\n", "a script drives the app over HTTP"),
     ("M58", ".github/workflows/agent-automerge.yml", 'if int(os.environ["SHA"][-1], 16) < 8:', 'if int(os.environ["SHA"][-1], 16) < 16:', "every merge is co-authored, no coin flip"),
     ("M59", ".github/workflows/agent-automerge.yml", "claude\\.ai/code|claude\\.com/claude-code|^claude-session:", "^claude-session:", "a Claude Code link lands on main"),
-    ("M60", "src/ingestion.py", "        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_HOUR:", "        if False:", "ever-new made-up names spend the day's Yahoo budget"),
+    ("M60", "src/ingestion.py", "        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_DAY:", "        if False:", "ever-new made-up names spend the day's Yahoo budget"),
 ]
 # only caches stay out: tests read .claude/skills and audit/ (left out, they
 # errored in every copy and were credited with every catch, 2026-11-19)

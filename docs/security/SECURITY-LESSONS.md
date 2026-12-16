@@ -138,11 +138,11 @@ quietly:
 **Closed 2026-12-16 (launch review):** a script inventing NEW made-up symbols on every rerun could still spend the
 web process's 5,000-request day, so suggested names went dark too. A basket that asks Yahoo for any name we don't
 suggest now pays for every request it really makes (netguard's own count, so a made-up name's ~10 requests, an
-ISIN basket's whole re-pull and the same names asked again 15 minutes on all count) from an hourly allowance
-(`NEW_REQUESTS_PER_HOUR` = 100, at most 2,400 a day, half the budget). Past it the basket waits with a plain message
-(or shows its saved copy, if it has one), and suggested names keep the other half. It is site-wide, not per visitor
-(yfinance's threads don't say who asked), so a flood can make typed names wait up to an hour - never the
-suggestions; baskets already running when it fills can each overshoot by their own requests
+ISIN basket's whole re-pull and the same names asked again 15 minutes on all count) from a rolling day's allowance
+(`NEW_REQUESTS_PER_DAY` = 2,400, half the budget; an hourly one let a 25-name basket each hour spend 6,000). Past it
+the basket waits with a plain message (or shows its saved copy, if it has one), and suggested names keep the other
+half. It is site-wide, not per visitor (yfinance's threads don't say who asked), so a flood can make typed names
+wait up to a day - never the suggestions; a basket running when it fills can overshoot by its own requests
 (`test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget`, mutation M60).
 
 ### 2026-11-13: full back-end audit (four cold readers: CI and supply chain, the data path, HTML/JS sinks, serve.py and netguard)

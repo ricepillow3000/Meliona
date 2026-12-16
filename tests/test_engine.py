@@ -6731,16 +6731,16 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
     """2026-12-16 launch review: the 11-12 fix only remembers a name that came
     back empty, so a script typing a NEW made-up name each time still spent the
     5,000-request day and suggested names went dark for everyone. Yahoo
-    requests made for baskets with names we do not suggest share an hourly
-    allowance that leaves at least half the day to suggested names. It counts
+    requests made for baskets with names we do not suggest share a rolling
+    day's allowance that leaves at least half the day to suggested names. It counts
     real requests (one made-up name costs about ten), the same made-up names
     asked again, and an isin basket's every name; past it the basket waits with
     a reason, or shows its saved copy, and a suggested name still loads."""
     import src.ingestion as ing
     import src.netguard as ng
 
-    cap, cost = ing.NEW_REQUESTS_PER_HOUR, 10
-    assert 0 < cap * 24 <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
+    cap, cost = ing.NEW_REQUESTS_PER_DAY, 10
+    assert 0 < cap <= ng.MAX_REQUESTS_PER_DAY // 2, "typed names must leave half the day"
     real_spent, real_hist = ing._requests_spent, globals()["_fake_history"]
     clock = ing.time.monotonic
 
@@ -6769,14 +6769,26 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
                 ing._download_close_volume(["QZOVER"], "2y")
                 raise AssertionError("a name past the hour's allowance was downloaded")
             except ing.NoDataError as exc:
-                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
             assert len(fy.downloads) == n
             ing._download_close_volume(["AAPL"], "2y")
             assert fy.downloads[-1] == ["AAPL"], "a suggested name was locked out by typed ones"
-            later(3601)
+            later(86401)
             ing._download_close_volume(["QZOVER"], "2y")
-            assert fy.downloads[-1] == ["QZOVER"], "an hour on the allowance must come back"
+            assert fy.downloads[-1] == ["QZOVER"], "a day on the allowance must come back"
             ing.time.monotonic = clock
+
+            ing._NEW_SPENT.clear()
+            n, big = len(fy.downloads), [f"QU{i:04d}" for i in range(ing.MAX_UNIVERSE)]
+            for hour in range(24):
+                later(hour * 3600)
+                try:
+                    ing._download_close_volume(big, "2y", use_cache=False)
+                except ing.NoDataError:
+                    pass
+            ing.time.monotonic = clock
+            day = cost * sum(len(d) for d in fy.downloads[n:])
+            assert day <= cap + cost * ing.MAX_UNIVERSE, f"one visitor's big basket spent {day} in a day"
 
             ing._NEW_SPENT.clear()
             fill("QV")
@@ -6786,7 +6798,7 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
                 ing._download_close_volume(["QV0000"], "2y")
                 raise AssertionError("a made-up name was asked again for free 15 minutes on")
             except ing.NoDataError as exc:
-                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
             assert len(fy.downloads) == n, "the same made-up names were downloaded again"
             ing.time.monotonic = clock
 
@@ -6796,7 +6808,7 @@ def test_ever_new_made_up_names_cannot_spend_the_days_yahoo_budget():
                 ing.fetch_prices(["AAPL", "MSFT", "QZMIX"], period="2y")
                 raise AssertionError("a held-back name was dropped from its basket without a word")
             except ing.NoDataError as exc:
-                assert "hour" in str(exc), f"the visitor is not told why: {exc}"
+                assert str(exc) == ing.BUSY_MSG, f"the visitor is not told why: {exc}"
 
             ing._NEW_SPENT.clear()
             old = ing.fetch_prices(["AAPL", "MSFT", "QX0001"], period="2y")

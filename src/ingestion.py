@@ -360,15 +360,15 @@ RETRY_PAUSE = 0.5
 NO_DATA_TTL = 900
 _NO_DATA: dict[str, float] = {}     # "name|period" -> when it came back empty
 
-NEW_REQUESTS_PER_HOUR = 100
+NEW_REQUESTS_PER_DAY = 2400
 _NEW_SPENT: list[tuple[float, int]] = []
 _NEW_LOCK = threading.Lock()
-BUSY_MSG = ("Many new symbols were looked up in the last hour, so this basket waits "
-            "for now. Suggested symbols still load; try yours again within the hour.")
+BUSY_MSG = ("Many new symbols were looked up today, so this basket waits for now. "
+            "Suggested symbols still load; try yours again later.")
 
 
 class NewNamesBusy(NoDataError):
-    """this hour's requests for unsuggested names are spent."""
+    """today's requests for unsuggested names are spent."""
 
 
 def _requests_spent() -> int:
@@ -377,15 +377,15 @@ def _requests_spent() -> int:
 
 def _needs_new_name_allowance(names: list[str], known: set[str]) -> bool:
     """a basket asking yahoo for any unknown name pays for every request it
-    makes from this hour's allowance: 100 an hour is at most 2,400 a day, half
-    netguard's 5,000. past it the whole basket waits: dropping one name quietly
+    makes from a rolling day's 2,400, half netguard's 5,000; one basket can go
+    over by its own cost. past it the whole basket waits: dropping one name quietly
     would cache the basket without it for hours and blame the visitor's spelling."""
     clock = time.monotonic()
     with _NEW_LOCK:
-        _NEW_SPENT[:] = [(t, c) for t, c in _NEW_SPENT if clock - t < 3600]
+        _NEW_SPENT[:] = [(t, c) for t, c in _NEW_SPENT if clock - t < 86400]
         if all(n in known for n in names):
             return False
-        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_HOUR:
+        if sum(c for _, c in _NEW_SPENT) >= NEW_REQUESTS_PER_DAY:
             raise NewNamesBusy(BUSY_MSG)
         return True
 
