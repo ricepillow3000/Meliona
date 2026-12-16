@@ -9137,15 +9137,17 @@ def test_pstack_runs_the_work_not_the_old_pod():
     left = [n for n in ("builder", "researcher", "verifier", "reviewer") if (root / ".claude" / "agents" / f"{n}.md").exists()]
     assert not left, f"delete the old pod agents {left}: pstack's own agents do that work"
     claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
-    router = (root / ".claude" / "skills" / "pstack" / "SKILL.md").read_text(encoding="utf-8")
     prompt = (root / ".claude" / "hooks" / "every-prompt.sh").read_text(encoding="utf-8")
-    for name, text in (("CLAUDE.md", claude), (".claude/skills/pstack/SKILL.md", router), (".claude/hooks/every-prompt.sh", prompt)):
+    for name, text in (("CLAUDE.md", claude), (".claude/hooks/every-prompt.sh", prompt)):
         for old in ("Pod-Workflow", "Pod Workflow", "Orchestrator of one pod", "researcher, builder", "verify-first"):
             assert old.lower() not in text.lower(), f"{name} still sends agents to the old pod ({old}): point it at pstack"
     pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
-    assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack and "pstack:poteto-agent" in router, \
-        "CLAUDE.md and the router: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
-    assert "/pstack:poteto-mode" in prompt, "the every-prompt hook points each prompt at /pstack:poteto-mode"
+    assert "pstack:poteto-agent" in pstack and "pstack:comment-sicko" in pstack, \
+        "CLAUDE.md: helpers are pstack's own agents, pstack:poteto-agent and pstack:comment-sicko"
+    assert "official /pstack:poteto-mode" in prompt and "John types" in prompt and "pstack:poteto-agent" in prompt, \
+        "the official poteto-mode is user-only (disable-model-invocation): say John types it, and Claude uses pstack's agents"
+    assert "skills/pstack" not in prompt, \
+        "the every-prompt hook points each prompt at the official /pstack:poteto-mode only, never the backup copy"
     for kept in ("coinflip-commit.sh", "git gate", "stop-check.sh", "report-check.py"):
         assert kept in claude, f"CLAUDE.md must keep the coin flip and the 3 checks ({kept})"
 
@@ -9174,23 +9176,16 @@ def test_pstack_is_pinned_to_the_official_repo_and_the_old_hooks_stay():
         "Stop runs both checkers: stop-check.sh (python -m tools.check) and the vault's report-check.py writing test"
 
 
-def test_the_pstack_fallback_is_lauren_tans_text_and_no_code():
-    """Cloud sessions skip project plugins, so .claude/skills/pstack/ carries
-    poteto-mode and unslop as plain text, with a router skill Claude finds."""
+def test_only_the_official_pstack_plugin_and_no_copy_of_it():
+    """John, 2026-12-16: official only. Every session installs Lauren Tan's plugin from
+    github.com/cursor/plugins; the repo keeps no partial or hand-made copy of it."""
     root = pathlib.Path(__file__).resolve().parent.parent
-    home = root / ".claude" / "skills" / "pstack"
-    assert (home / "SKILL.md").is_file(), "add the router skill .claude/skills/pstack/SKILL.md"
-    router = (home / "SKILL.md").read_text(encoding="utf-8")
-    assert router.startswith("---\nname: pstack\n"), ".claude/skills/pstack/SKILL.md: a router skill named pstack"
-    for leaf in ("skills/poteto-mode/SKILL.md", "skills/unslop/SKILL.md", "skills/poteto-mode/worker.md"):
-        assert (home / leaf).is_file() and leaf in router, f"copy {leaf} from cursor/plugins and point the router at it"
-    assert "Copyright (c) 2026 Lauren Tan" in (home / "LICENSE").read_text(encoding="utf-8"), "keep pstack's MIT LICENSE"
-    assert "github.com/cursor/plugins" in router and "CLAUDE.md" in router, \
-        "the router names its upstream and says this repo's CLAUDE.md wins"
-    code = [p.relative_to(home).as_posix() for p in home.rglob("*") if p.is_file() and p.suffix not in (".md", "")]
-    assert not code, f"the fallback is text only, leave out upstream's scripts: {code}"
-    assert "`pstack/`" in (root / ".claude" / "skills" / "THIRD_PARTY.md").read_text(encoding="utf-8"), \
-        "add pstack's row to .claude/skills/THIRD_PARTY.md"
+    assert not (root / ".claude" / "skills" / "pstack").exists(), \
+        "delete .claude/skills/pstack/: a partial copy is not the official plugin, pstack-install.sh installs the real one"
+    texts = {p: (root / p).read_text(encoding="utf-8") for p in (
+        "CLAUDE.md", ".claude/hooks/every-prompt.sh", ".claude/hooks/pstack-install.sh", ".claude/skills/THIRD_PARTY.md")}
+    for name, text in texts.items():
+        assert "skills/pstack" not in text and "`pstack/`" not in text, f"{name} still points at the deleted pstack copy"
 
 
 def test_the_coin_flip_commit_script_flips_once_and_leaves_the_coin_to_the_gate():
@@ -9320,9 +9315,9 @@ def test_claude_md_adds_the_pstack_and_coin_flip_rules_and_keeps_the_rest():
                     "## Non-negotiable project constraints", "## Workflow conventions", "## Commits (John, 2026-11-28"):
         assert heading in claude, f"CLAUDE.md lost the section {heading}"
     pstack = claude.partition("## pstack & Verification Workflow")[2].partition("\n## ")[0]
-    assert "/pstack:poteto-mode" in pstack and ".claude/skills/pstack/" in pstack and "/pstack:unslop" in pstack \
+    assert "/pstack:poteto-mode" in pstack and "/pstack:unslop" in pstack \
         and "python -m tools.check" in pstack, \
-        "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode or the fallback first, tools.check and unslop before done)"
+        "CLAUDE.md: add ## pstack & Verification Workflow (poteto-mode first, tools.check and unslop before done)"
     assert "claude plugin install pstack@cursor-plugins" in pstack and "report-check.py" in pstack, \
         "CLAUDE.md: say the official plugin comes first (and how to install it) and that Stop also runs the writing check"
     assert "pstack-install.sh" in pstack and "own copy of pstack" in pstack, \
@@ -9361,7 +9356,7 @@ def test_the_writing_check_sends_back_a_long_report_or_one_with_no_picture():
     assert verdict(words, active=True) == "", "a stop this hook already sent back goes through: no endless loop"
 
 
-def test_every_session_installs_the_official_pstack_not_only_the_backup():
+def test_every_session_installs_the_official_pstack():
     """Cloud skips project plugins, so pstack-install.sh adds Lauren Tan's official
     plugin from github.com/cursor/plugins wherever it is missing, and does nothing
     where it is already there."""
