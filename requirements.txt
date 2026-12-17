@@ -16,7 +16,7 @@ yfinance==1.8.0       # PINNED: src/ingestion keeps each name's download and
                        # them (test_a_basket_stitched_from_single_names_matches_
                        # one_download). Bump deliberately: change the pin, run
                        # tests.test_engine and tests.batch_audit, then deploy.
-curl_cffi==0.17.0      # yfinance's HTTP transport; src/netguard.py
+curl_cffi==0.17.1      # yfinance's HTTP transport; src/netguard.py
                        # subclasses its Session for the egress allowlist
 scikit-learn==1.9.1    # yfinance lazy-imports it on some download paths; without
                        # it individual tickers fail silently (observed: IWD, the
